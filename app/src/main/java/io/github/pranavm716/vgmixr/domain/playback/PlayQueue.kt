@@ -129,10 +129,13 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
     }
 
     /**
-     * Playing all of [trackIds] (a long-pressed family or playlist) as tapping its first track does,
-     * or with [shuffle] on, a random one: the rest then follows shuffled, so the whole list plays in
-     * a shuffled order. That first one is the first of the smart shuffle, so not one heard lately
-     * when there is a choice.
+     * Playing all of [trackIds] (a long-pressed family or playlist). With [shuffle] off it carries
+     * on where listening left off: from the track after the list's most recently heard one
+     * ([lastPlayed]; its last copy if listed twice), through the end and round from the first, so
+     * the whole list plays; with none heard, or the last track heard last, from the first. Queued
+     * tracks still wait right after the first one. With [shuffle] on it starts at a random track and
+     * the rest follows shuffled: the first of the smart shuffle, so not one heard lately when there
+     * is a choice.
      */
     fun playAll(
         trackIds: List<String>,
@@ -141,12 +144,22 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
         random: Random = Random.Default,
         lastPlayed: Map<String, Int> = emptyMap()
     ): QueueEdit.Replace {
-        val first = if (shuffle) {
-            smartShuffled(trackIds.indices.toList(), { trackIds[it] }, lastPlayed, random).first()
-        } else {
-            0
+        if (shuffle) {
+            val first =
+                smartShuffled(trackIds.indices.toList(), {
+                    trackIds[it]
+                }, lastPlayed, random).first()
+            return playFrom(trackIds, context, first, shuffle = true, random, lastPlayed)
         }
-        return playFrom(trackIds, context, first, shuffle, random, lastPlayed)
+        val lastHeard = trackIds.indices
+            .filter { trackIds[it] in lastPlayed }
+            .minByOrNull { lastPlayed.getValue(trackIds[it]) }
+            ?.let { heard -> trackIds.lastIndexOf(trackIds[heard]) }
+        val start = lastHeard?.let { (it + 1) % trackIds.size } ?: 0
+        if (start == 0) return playFrom(trackIds, context, 0)
+        val listed = trackIds.mapIndexed { i, id -> QueueEntry(id, context, listIndex = i) }
+        val rotated = listed.drop(start) + listed.take(start)
+        return QueueEdit.Replace(listOf(rotated.first()) + upNext + rotated.drop(1), startIndex = 0)
     }
 
     /**

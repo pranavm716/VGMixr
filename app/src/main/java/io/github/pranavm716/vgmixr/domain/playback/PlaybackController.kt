@@ -14,9 +14,9 @@ interface PlaybackController {
     fun playFrom(trackIds: List<String>, index: Int, context: QueueContext)
 
     /**
-     * Plays all of [trackIds], a list long-pressed in [context]: in order from its first track, or
-     * with shuffle on in a shuffled order, from a random one, keeping tracks heard in the last hour
-     * out of the start (see [PlayQueue.playAll]).
+     * Plays all of [trackIds], a list long-pressed in [context]: in order from the track after the
+     * one heard last, round to the start, or with shuffle on in a smart-shuffled order (see
+     * [PlayQueue.playAll]).
      */
     fun playAll(trackIds: List<String>, context: QueueContext)
 

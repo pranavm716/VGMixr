@@ -61,6 +61,53 @@ class PlayQueueTest {
     }
 
     @Test
+    fun `playing a whole list with shuffle off continues after its last heard track, wrapping`() {
+        val queue = PlayQueue(context("x") + queued("q1"), current = 0)
+        // b heard last, d before it.
+        val lastPlayed = mapOf("b" to 0, "d" to 1)
+
+        val edit = queue.playAll(family, rse, shuffle = false, lastPlayed = lastPlayed)
+
+        assertEquals(
+            QueueEdit.Replace(
+                listed(2, "c") + queued("q1") + listed(3, "d") + listed(0, "a", "b"),
+                0
+            ),
+            edit
+        )
+    }
+
+    @Test
+    fun `with shuffle off, a list whose last track was heard last starts at its first`() {
+        val edit = PlayQueue.EMPTY.playAll(
+            family,
+            rse,
+            shuffle = false,
+            lastPlayed = mapOf("d" to 0)
+        )
+
+        assertEquals(QueueEdit.Replace(listed(0, "a", "b", "c", "d"), 0), edit)
+    }
+
+    @Test
+    fun `tracks heard only outside the list don't move where it starts`() {
+        val lastPlayed = mapOf("elsewhere" to 0, "b" to 1)
+
+        val edit = PlayQueue.EMPTY.playAll(family, rse, shuffle = false, lastPlayed = lastPlayed)
+
+        assertEquals(QueueEdit.Replace(listed(2, "c", "d") + listed(0, "a", "b"), 0), edit)
+    }
+
+    @Test
+    fun `a track listed twice continues after its last copy`() {
+        val list = listOf("a", "b", "a", "c")
+
+        val edit = PlayQueue.EMPTY.playAll(list, rse, shuffle = false, lastPlayed = mapOf("a" to 0))
+
+        assertEquals(QueueEdit.Replace(listed(3, "c") + listed(0, "a", "b", "a"), 0), edit)
+    }
+
+    @Test
     fun `playing a whole list with shuffle on starts at a random track, the rest shuffled`() {
         val queue = PlayQueue(context("x") + queued("q1"), current = 0)
 
