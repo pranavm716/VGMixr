@@ -55,6 +55,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -369,20 +372,15 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
     val fraction = dragged ?: progress.fraction()
     // New when the bar is enabled: one disabled mid-drag would count as dragged for good.
     val slider = remember(duration != null) { SliderState() }
-    // How far the dot is from the finger: a drag moves it from where it was, not to the finger.
-    var grip by remember(slider) { mutableStateOf<Float?>(null) }
     slider.value = fraction
-    slider.onValueChange = { finger ->
-        val held = grip
-        if (slider.isDragging && held == null) {
-            grip = slider.value - finger
-        } else {
-            dragged = (finger + (held ?: 0f)).coerceIn(0f, 1f)
+    // A tap's; a drag moves the dot by itself, below.
+    slider.onValueChange = { tapped ->
+        if (!slider.isDragging) {
+            dragged = tapped
             sought = null
         }
     }
     slider.onValueChangeFinished = {
-        grip = null
         val target = dragged
         if (target != null && duration != null) {
             val position = (target * duration).toLong()
@@ -407,7 +405,24 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
         TimeText(formatTime(if (duration != null) (fraction * duration).toLong() else 0))
         Slider(
             state = slider,
-            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+                // A drag moves the dot from where it was by as much as the finger moves. The slider
+                // would put it under the finger, and stops following that at the line's end.
+                .pointerInput(slider) {
+                    val line = size.width - DOT_DRAGGED.toPx()
+                    awaitPointerEventScope {
+                        while (true) {
+                            val finger = awaitPointerEvent(PointerEventPass.Initial).changes.first()
+                            val moved = finger.positionChangeIgnoreConsumed().x / line
+                            if (!slider.isDragging || moved == 0f) continue
+                            val from = dragged ?: viewModel.progress.value.fraction()
+                            dragged = (from + moved).coerceIn(0f, 1f)
+                            sought = null
+                        }
+                    }
+                },
             enabled = duration != null,
             thumb = {
                 // As large as the dot gets, or the line would shift as it grows.

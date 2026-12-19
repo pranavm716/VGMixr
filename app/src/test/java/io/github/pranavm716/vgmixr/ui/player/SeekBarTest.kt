@@ -141,6 +141,29 @@ class SeekBarTest {
         assertEquals(150_000f, target.toFloat(), 500f)
     }
 
+    /** Where a drag from [grab] (a share of the line) seeks, once begun and moved by [moves] lines. */
+    private fun dragged(grab: Float, vararg moves: Float): Float {
+        touch {
+            down(Offset(lineStart + line * grab, centerY))
+            moveBy(Offset(-20.dp.toPx(), 0f))
+        }
+        // In small steps, as a finger's.
+        moves.forEach { move -> repeat(10) { touch { moveBy(Offset(line * move / 10, 0f)) } } }
+        touch { up() }
+        val target = (playback.calls.single() as FakePlaybackController.SeekTo).positionMs
+        return target.toFloat() / LENGTH
+    }
+
+    @Test
+    fun `back and then forward, the dot keeps the finger's speed past the line's end`() {
+        assertEquals(0.75f, dragged(grab = 0.9f, -0.25f, 0.5f), 0.005f)
+    }
+
+    @Test
+    fun `at an end the dot waits, and turning around moves it at once`() {
+        assertEquals(0.25f, dragged(grab = 0.9f, -0.7f, 0.25f), 0.005f)
+    }
+
     @Test
     fun `a drag that only just starts seeks nowhere`() {
         touch {
