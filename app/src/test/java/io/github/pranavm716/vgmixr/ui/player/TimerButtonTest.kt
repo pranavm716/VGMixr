@@ -152,7 +152,7 @@ class TimerButtonTest {
             down(center)
             by(-24, 0)
         }
-        compose.onNodeWithText("Sleep timer (+1min)").assertExists()
+        compose.onNodeWithText("Sleep timer (+1 min)").assertExists()
         compose.onNodeWithText("11:00").assertExists()
         touch { up() }
         assertEquals(11 * 60_000L, timers.progress()?.leftMs)
