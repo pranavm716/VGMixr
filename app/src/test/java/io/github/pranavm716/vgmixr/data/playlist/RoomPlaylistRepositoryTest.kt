@@ -7,6 +7,7 @@ import io.github.pranavm716.vgmixr.data.db.PlaylistEntity
 import io.github.pranavm716.vgmixr.data.db.PlaylistEntryEntity
 import io.github.pranavm716.vgmixr.data.db.UserTrackEntity
 import io.github.pranavm716.vgmixr.data.db.inMemoryDatabase
+import io.github.pranavm716.vgmixr.data.history.RoomPlayHistory
 import io.github.pranavm716.vgmixr.domain.playlist.Playlist
 import io.github.pranavm716.vgmixr.domain.playlist.PlaylistSummary
 import io.github.pranavm716.vgmixr.domain.sort.SortDirection
@@ -319,6 +320,24 @@ class RoomPlaylistRepositoryTest {
             repository.playlist(FAVORITES_PLAYLIST_ID).first()?.sort
         )
     }
+
+    @Test
+    fun `a playlist has its own tracks' play counts, updated by their plays only`() =
+        runTest(dispatcher) {
+            val history = RoomPlayHistory(dao, clock)
+            val mix = repository.createPlaylist("Mix")
+            repository.setInPlaylist(mix, "rse-route-101", true)
+            repository.setInPlaylist(mix, "frlg-pallet-town", true)
+            history.record("rse-route-101")
+
+            repository.playlist(mix).test {
+                assertEquals(mapOf("rse-route-101" to 1), awaitItem()?.playCounts)
+
+                history.record("rse-littleroot-town")
+                history.record("rse-route-101")
+                assertEquals(mapOf("rse-route-101" to 2), awaitItem()?.playCounts)
+            }
+        }
 
     @Test
     fun `a sort the app no longer knows reads as the default`() = runTest(dispatcher) {

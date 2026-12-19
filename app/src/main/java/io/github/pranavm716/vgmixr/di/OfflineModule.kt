@@ -133,6 +133,7 @@ object OfflineModule {
         next = combine(playback.state, currentPlay.counted) { state, played ->
             prefetchTarget(state.queue, played)
         }.distinctUntilChanged()
-            .onEach { diagnostics.log("offline: next $it") }
+            .onEach { diagnostics.log("offline: next $it") },
+        playCounts = history.playCounts
     )
 }

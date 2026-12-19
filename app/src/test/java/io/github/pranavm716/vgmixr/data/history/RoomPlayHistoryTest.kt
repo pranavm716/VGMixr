@@ -59,6 +59,20 @@ class RoomPlayHistoryTest {
     }
 
     @Test
+    fun `play counts add up each track's plays and update with them`() = runTest(dispatcher) {
+        history.record("rse-route-101")
+        history.record("rse-littleroot-town")
+
+        history.playCounts.test {
+            assertEquals(mapOf("rse-route-101" to 1, "rse-littleroot-town" to 1), awaitItem())
+
+            history.record("rse-route-101")
+
+            assertEquals(mapOf("rse-route-101" to 2, "rse-littleroot-town" to 1), awaitItem())
+        }
+    }
+
+    @Test
     fun `plays update when a play is recorded`() = runTest(dispatcher) {
         history.plays.test {
             assertEquals(emptyList<Play>(), awaitItem())

@@ -122,6 +122,9 @@ data class PlaylistEntryEntity(val playlistId: Long, val trackId: String, val ad
 /** A playlist with how many entries it has. */
 data class PlaylistCountRow(val id: Long, val name: String, val trackCount: Int)
 
+/** How many [plays] track [trackId] has in the play history. */
+data class PlayCountRow(val trackId: String, val plays: Int)
+
 /**
  * A track added from YouTube; [id] is `yt:` and [videoId]. [remixOf] is a catalog track id, with
  * no foreign key, like every other reference from user data into the catalog.

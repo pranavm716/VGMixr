@@ -5,6 +5,7 @@ import io.github.pranavm716.vgmixr.domain.catalog.Catalog
 import io.github.pranavm716.vgmixr.domain.usertrack.UserTrack
 import io.github.pranavm716.vgmixr.domain.usertrack.toCatalogTrack
 import io.github.pranavm716.vgmixr.testing.FakeCatalogRepository
+import io.github.pranavm716.vgmixr.testing.FakePlayHistory
 import io.github.pranavm716.vgmixr.testing.FakePlaybackController
 import io.github.pranavm716.vgmixr.testing.FakeSortSettings
 import io.github.pranavm716.vgmixr.testing.FakeUserTrackRepository
@@ -52,6 +53,7 @@ class RemixesCreditTest {
         UserMessages(),
         userTracks,
         FakeSortSettings(),
+        FakePlayHistory(),
         main.dispatcher
     )
 

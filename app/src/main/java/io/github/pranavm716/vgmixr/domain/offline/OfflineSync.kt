@@ -21,18 +21,20 @@ interface OfflineDownloader {
 }
 
 /**
- * Every track to keep downloaded, in fill order: Favorites, Remixes (in [remixSort]), then the
- * other [playlists] in their order on the Playlists tab; each list in its own sort.
+ * Every track to keep downloaded, in fill order: Favorites, Remixes (in [remixSort], by
+ * [remixPlayCounts]), then the other [playlists] in their order on the Playlists tab; each list in
+ * its own sort.
  */
 fun downloadOrder(
     catalog: Catalog,
     playlists: List<Playlist>,
-    remixSort: SortSetting
+    remixSort: SortSetting,
+    remixPlayCounts: Map<String, Int>
 ): List<String> {
     val (favorites, others) = playlists.partition { it.isFavorites }
     return (
         favorites.flatMap { catalog.playlistTracks(it) } +
-            catalog.sortedUserTracks(remixSort) +
+            catalog.sortedUserTracks(remixSort, remixPlayCounts) +
             others.flatMap { catalog.playlistTracks(it) }
         ).filterNot { it.retired }.map { it.id }
 }
@@ -53,14 +55,22 @@ class OfflineSync(
     /** Play history, newest first, repeats allowed. */
     private val recentlyPlayed: Flow<List<String>> = flowOf(emptyList()),
     /** The track to prefetch whole ([prefetchTarget]): the next one, once the playing one counts. */
-    private val next: Flow<String?> = flowOf(null)
+    private val next: Flow<String?> = flowOf(null),
+    /** How often each track was played, by id, for Remixes sorted by it. */
+    private val playCounts: Flow<Map<String, Int>> = flowOf(emptyMap())
 ) {
     suspend fun run() {
+        val remixOrder = combine(remixSort, playCounts, ::Pair)
         val kept =
-            combine(catalog, playlists, remixSort, brokenVideos, store.onPhone) { c, p, s, b, _ ->
+            combine(catalog, playlists, remixOrder, brokenVideos, store.onPhone) { c, p, r, b, _ ->
                 OfflineInputs(
                     tracks = (c.tracks + c.userTracks).associateBy { it.id },
-                    downloadOrder = downloadOrder(c, p, s),
+                    downloadOrder = downloadOrder(
+                        c,
+                        p,
+                        remixSort = r.first,
+                        remixPlayCounts = r.second
+                    ),
                     recentlyPlayed = emptyList(),
                     next = null,
                     broken = b

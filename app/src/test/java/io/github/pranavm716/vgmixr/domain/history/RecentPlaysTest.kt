@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -77,6 +78,7 @@ class RecentPlaysTest {
     fun `lastPlayed waits for the history's first load`() = runTest {
         val loaded = MutableSharedFlow<List<Play>>()
         val history = object : PlayHistory {
+            override val playCounts = flowOf(emptyMap<String, Int>())
             override val plays = loaded
 
             override suspend fun record(trackId: String) = Unit

@@ -5,8 +5,12 @@ import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
 import io.github.pranavm716.vgmixr.domain.catalog.Family
 import io.github.pranavm716.vgmixr.domain.playlist.Playlist
 import io.github.pranavm716.vgmixr.domain.playlist.PlaylistSummary
+import io.github.pranavm716.vgmixr.domain.sort.SortDirection
+import io.github.pranavm716.vgmixr.domain.sort.SortKey
+import io.github.pranavm716.vgmixr.domain.sort.SortSetting
 import io.github.pranavm716.vgmixr.testing.FakeCatalogRepository
 import io.github.pranavm716.vgmixr.testing.FakeHoldSettings
+import io.github.pranavm716.vgmixr.testing.FakePlayHistory
 import io.github.pranavm716.vgmixr.testing.FakePlaybackController
 import io.github.pranavm716.vgmixr.testing.FakePlaylistRepository
 import io.github.pranavm716.vgmixr.testing.FakeSortSettings
@@ -39,8 +43,11 @@ class TabPlayerTest {
     }
     private val playback = FakePlaybackController()
 
+    private val sorts = FakeSortSettings()
+    private val history = FakePlayHistory()
+
     private fun player(hold: FakeHoldSettings = FakeHoldSettings()) =
-        TabPlayer(catalog, playlists, FakeSortSettings(), hold, playback)
+        TabPlayer(catalog, playlists, sorts, hold, playback, history)
 
     @Test
     fun `games plays the chosen families`() = runTest {
@@ -58,6 +65,27 @@ class TabPlayerTest {
 
         assertEquals(
             listOf(FakePlaybackController.PlayAll(listOf("dp-a", "rse-a"), QueueContext.Playlists)),
+            playback.calls
+        )
+    }
+
+    @Test
+    fun `remixes sorted by play count plays the most played first`() = runTest {
+        catalog.catalog.value = catalog.catalog.value.copy(
+            userTracks = listOf(track("yt:AAAAAAAAAAA", null), track("yt:BBBBBBBBBBB", null))
+        )
+        sorts.setRemixes(SortSetting(SortKey.PlayCount, SortDirection.Descending))
+        history.record("yt:BBBBBBBBBBB")
+
+        player().play(PlayableTab.REMIXES)
+
+        assertEquals(
+            listOf(
+                FakePlaybackController.PlayAll(
+                    listOf("yt:BBBBBBBBBBB", "yt:AAAAAAAAAAA"),
+                    QueueContext.Remixes
+                )
+            ),
             playback.calls
         )
     }

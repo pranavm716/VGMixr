@@ -245,6 +245,7 @@ private val SortKey.label: Int
         SortKey.Game -> R.string.sort_game
         SortKey.RecentlyAdded -> R.string.sort_recently_added
         SortKey.Channel -> R.string.sort_channel
+        SortKey.PlayCount -> R.string.sort_play_count
     }
 
 /**

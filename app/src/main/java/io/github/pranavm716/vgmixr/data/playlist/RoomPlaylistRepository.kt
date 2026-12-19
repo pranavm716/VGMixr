@@ -32,24 +32,31 @@ class RoomPlaylistRepository @Inject constructor(
 
     override fun playlist(id: Long): Flow<Playlist?> = combine(
         dao.observePlaylist(id),
-        dao.observePlaylistEntriesNewestFirst(id)
-    ) { playlist, entries ->
+        dao.observePlaylistEntriesNewestFirst(id),
+        dao.observePlayCounts()
+    ) { playlist, entries, counts ->
         playlist?.let {
+            val trackIds = entries.map { entry -> entry.trackId }
+            val inPlaylist = trackIds.toSet()
             Playlist(
                 id = it.id,
                 name = it.name,
                 isFavorites = it.id == FAVORITES_PLAYLIST_ID,
-                trackIds = entries.map { entry -> entry.trackId },
+                trackIds = trackIds,
                 addedAt = entries.associate { entry -> entry.trackId to entry.addedAt },
                 sort = sortSettingOf(
                     it.sortKey,
                     it.sortDirection,
                     SortKeys.playlist,
                     SortKeys.playlistDefault
-                )
+                ),
+                playCounts = counts.filter { row -> row.trackId in inPlaylist }
+                    .associate { row -> row.trackId to row.plays }
             )
         }
     }
+        // Any play re-emits the counts; only a play of one of its tracks gets through.
+        .distinctUntilChanged()
 
     override suspend fun setSort(id: Long, sort: SortSetting) =
         dao.setPlaylistSort(id, sort.key.name, sort.direction.name)

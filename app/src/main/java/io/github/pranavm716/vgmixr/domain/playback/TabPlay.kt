@@ -2,6 +2,7 @@ package io.github.pranavm716.vgmixr.domain.playback
 
 import io.github.pranavm716.vgmixr.domain.catalog.Catalog
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
+import io.github.pranavm716.vgmixr.domain.history.PlayHistory
 import io.github.pranavm716.vgmixr.domain.playlist.Playlist
 import io.github.pranavm716.vgmixr.domain.playlist.PlaylistRepository
 import io.github.pranavm716.vgmixr.domain.playlist.PlaylistSummary
@@ -80,7 +81,8 @@ class TabPlayer @Inject constructor(
     private val playlists: PlaylistRepository,
     private val sorts: SortSettings,
     private val hold: HoldSettings,
-    private val playback: PlaybackController
+    private val playback: PlaybackController,
+    private val history: PlayHistory
 ) {
     suspend fun play(tab: PlayableTab) {
         val catalog = catalog.catalog.first()
@@ -94,9 +96,11 @@ class TabPlayer @Inject constructor(
                 catalog.playlistsMix(hold.playlists.value, all)
             }
 
-            PlayableTab.REMIXES -> catalog.playableUserTrackIds(sorts.remixes.value)
-                .takeIf { it.isNotEmpty() }
-                ?.let { TabMix(it, QueueContext.Remixes) }
+            PlayableTab.REMIXES ->
+                catalog
+                    .playableUserTrackIds(sorts.remixes.value, history.playCounts.first())
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { TabMix(it, QueueContext.Remixes) }
         }
         mix?.let { playback.playAll(it.trackIds, it.context) }
     }

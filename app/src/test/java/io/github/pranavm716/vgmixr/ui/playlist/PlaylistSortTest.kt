@@ -80,7 +80,7 @@ class PlaylistSortTest {
     private suspend fun sortOf(id: Long) = playlists.playlist(id).first()?.sort
 
     @Test
-    fun `a playlist starts newest first and offers title, game and recently added`() = runTest {
+    fun `a playlist starts newest first and offers every playlist key`() = runTest {
         val state = viewModel().loaded()
 
         assertEquals(listOf("rse-b", "rse-c", "rse-a"), state.rows.map { it.id })
@@ -129,6 +129,19 @@ class PlaylistSortTest {
             listOf(Resort(listOf("rse-c", "rse-b", "rse-a"), QueueContext.Playlist(7))),
             playback.calls
         )
+    }
+
+    @Test
+    fun `picking play count puts the most played first on the page and in the player`() = runTest {
+        playlists.contents.value += 7L to playlists.contents.value.getValue(7L)
+            .copy(playCounts = mapOf("rse-a" to 3, "rse-c" to 1))
+        val viewModel = viewModel()
+
+        viewModel.onSortKey(SortKey.PlayCount)
+
+        val order = listOf("rse-a", "rse-c", "rse-b")
+        assertEquals(order, viewModel.loaded().rows.map { it.id })
+        assertEquals(listOf(Resort(order, QueueContext.Playlist(7))), playback.calls)
     }
 
     @Test
