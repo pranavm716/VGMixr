@@ -291,7 +291,8 @@ private fun DrawScope.drawTick(
 ) {
     val isCurrent = tick.kind == TickKind.CURRENT
     val color = lerp(if (isCurrent) colors.strong else colors.plain, colors.accent, glow)
-    drawBar(color, tick.at, tick.length * grown, isCap, center, TICK_WIDTH, grown)
+    val width = if (tick.kind == TickKind.NEUTRAL) tick.length.dp else TICK_WIDTH
+    drawBar(color, tick.at, tick.length * grown, isCap, center, width, grown)
     if (label == null) return
     val text = measurer.measure(label, labelStyle)
     drawText(

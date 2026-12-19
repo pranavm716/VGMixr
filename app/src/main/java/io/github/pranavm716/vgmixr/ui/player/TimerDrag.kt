@@ -179,7 +179,10 @@ enum class TickKind {
     CURRENT,
 
     /** Cancels the running sleep timer. */
-    OFF
+    OFF,
+
+    /** A dot where the sleep timer's bar starts: nothing is picked there. */
+    NEUTRAL
 }
 
 /**
@@ -209,7 +212,7 @@ fun capTicks(cap: LengthCap): List<DialTick> = LengthCap.LENGTHS.map { seconds -
 
 /**
  * The sleep timer's dial, left of the button: the lengths to set, or the minutes to add to a running
- * timer, which also has Off on the right.
+ * timer, which also has Off on the right. A dot marks the start between them.
  */
 fun sleepTicks(sleepRuns: Boolean): List<DialTick> {
     val ticks = (SLEEP_STEP..SLEEP_MAX step SLEEP_STEP).map { minutes ->
@@ -221,7 +224,9 @@ fun sleepTicks(sleepRuns: Boolean): List<DialTick> {
             label = if (labelled) (if (sleepRuns) "+" else "") + minutes else null
         )
     }
-    return if (sleepRuns) listOf(DialTick(OFF_AT, 12f, TickKind.OFF, null)) + ticks else ticks
+    val start = DialTick(0f, NEUTRAL_DOT, TickKind.NEUTRAL, null)
+    val off = DialTick(OFF_AT, 12f, TickKind.OFF, null)
+    return (if (sleepRuns) listOf(off, start) else listOf(start)) + ticks
 }
 
 /** How much of the accent the tick [at] takes from the [bar] near it: 1 right under it, 0 far off. */
@@ -294,4 +299,7 @@ private val SleepLabelled = setOf(5, 15, 30, 45, 60)
 private const val SLEEP_FIRST = 24f
 private const val SLEEP_LAST = 2 * TIMER_FROM_MIDDLE - SLEEP_FIRST
 private const val SLEEP_SPACING = (SLEEP_LAST - SLEEP_FIRST) / (SLEEP_MAX / SLEEP_STEP - 1)
-private const val OFF_AT = 16f
+private const val OFF_AT = SLEEP_FIRST
+
+// As wide as the bar, which hides it while at the start.
+private const val NEUTRAL_DOT = 3f

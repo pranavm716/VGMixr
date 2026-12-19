@@ -213,9 +213,9 @@ class TimerDragTest {
         drag.moveTo(6f, 0f)
         assertEquals(0f, drag.at)
         drag.moveTo(11f, 0f)
-        assertEquals(16f, drag.at)
+        assertEquals(24f, drag.at)
         drag.moveTo(100f, 0f)
-        assertEquals(16f, drag.at)
+        assertEquals(24f, drag.at)
         drag.moveTo(3f, 0f)
         assertEquals(0f, drag.at)
     }
@@ -233,7 +233,7 @@ class TimerDragTest {
         assertEquals(-step, drag().apply { moveTo(0f, -14f) }.restAt, 0.01f)
         assertEquals(0f, drag().apply { moveTo(-11f, 0f) }.restAt)
         assertEquals(-45.8f, drag().apply { moveTo(-50f, 0f) }.restAt, 0.1f)
-        assertEquals(16f, drag(sleepRuns = true).apply { moveTo(11f, 0f) }.restAt)
+        assertEquals(24f, drag(sleepRuns = true).apply { moveTo(11f, 0f) }.restAt)
     }
 
     @Test
@@ -271,18 +271,19 @@ class TimerDragTest {
     }
 
     @Test
-    fun `the sleep ticks run left from 24 dp, with Off on the right while a timer runs`() {
+    fun `the sleep ticks run left from a dot at the start, with Off as far to its right`() {
         val setting = sleepTicks(sleepRuns = false)
-        assertEquals(12, setting.size)
-        assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "5"), setting.first())
-        assertEquals("30", setting[5].label)
+        assertEquals(13, setting.size)
+        assertEquals(DialTick(0f, 3f, TickKind.NEUTRAL, null), setting[0])
+        assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "5"), setting[1])
+        assertEquals("30", setting[6].label)
         assertEquals(DialTick(-264f, 12f, TickKind.PLAIN, "60"), setting.last())
 
         val extending = sleepTicks(sleepRuns = true)
-        assertEquals(13, extending.size)
-        assertEquals(DialTick(16f, 12f, TickKind.OFF, null), extending.first())
-        assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "+5"), extending[1])
-        assertEquals(null, extending[2].label)
+        assertEquals(14, extending.size)
+        assertEquals(DialTick(24f, 12f, TickKind.OFF, null), extending.first())
+        assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "+5"), extending[2])
+        assertEquals(null, extending[3].label)
         assertEquals("+60", extending.last().label)
         assertEquals(setting.map { it.at }, extending.drop(1).map { it.at })
     }
@@ -290,7 +291,7 @@ class TimerDragTest {
     @Test
     fun `the sleep dials' minutes are centered on the screen, 144 dp left of the button`() {
         for (sleepRuns in listOf(false, true)) {
-            val ats = sleepTicks(sleepRuns).filter { it.kind != TickKind.OFF }.map { it.at }
+            val ats = sleepTicks(sleepRuns).filter { it.kind == TickKind.PLAIN }.map { it.at }
             assertEquals(-144f, (ats.min() + ats.max()) / 2, 0.01f)
         }
     }
