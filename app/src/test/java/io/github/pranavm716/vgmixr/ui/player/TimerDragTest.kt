@@ -97,10 +97,31 @@ class TimerDragTest {
     }
 
     @Test
-    fun `after a hold the direction still picks the dial`() {
-        val drag = drag(sleepRuns = true).apply { hold() }
-        drag.moveTo(0f, 30f)
-        assertEquals(TimerCommand.SetCap(120), drag.release())
+    fun `a hold locks the axis of the dial it opens, so a drag across it does nothing`() {
+        val noTimer = drag().apply { hold() }
+        assertEquals(null, noTimer.moveTo(-60f, 0f))
+        assertEquals(TimerDial(TimerAxis.CAP, null), noTimer.dial)
+        assertEquals(0f, noTimer.at)
+        assertEquals(null, noTimer.release())
+        noTimer.moveTo(-60f, 30f)
+        assertEquals(TimerCommand.SetCap(120), noTimer.release())
+
+        val running = drag(sleepRuns = true).apply { hold() }
+        assertEquals(null, running.moveTo(0f, 60f))
+        assertEquals(TimerDial(TimerAxis.SLEEP, null), running.dial)
+        assertEquals(null, running.release())
+        running.moveTo(-24f, 60f)
+        assertEquals(TimerCommand.ExtendSleep(1), running.release())
+    }
+
+    @Test
+    fun `a hold pulses once, and not after a drag`() {
+        val held = drag()
+        assertEquals(TimerPulse.HOLD, held.hold())
+        assertEquals(null, held.hold())
+
+        val dragged = drag().apply { moveTo(0f, -20f) }
+        assertEquals(null, dragged.hold())
     }
 
     @Test
@@ -166,7 +187,7 @@ class TimerDragTest {
     }
 
     @Test
-    fun `a held dial's bar follows before the direction is picked`() {
+    fun `a held dial's bar follows from the first move`() {
         val drag = drag().apply { hold() }
         drag.moveTo(0f, -6f)
         assertEquals(-6f, drag.at)

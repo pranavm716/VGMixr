@@ -101,7 +101,7 @@ private fun DialContent(
     icon: @Composable () -> Unit
 ) {
     val (dial, cap, sleep) = shown
-    // Per axis: a held dial that a drag turns the other way opens anew.
+    // Per axis: a new drag along the other one, while the last dial fades, opens anew.
     val reveal = remember(dial.axis) { Animatable(0f) }
     LaunchedEffect(reveal) {
         reveal.animateTo(1f, tween(REVEAL_MS, easing = LinearOutSlowInEasing))

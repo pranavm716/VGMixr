@@ -178,7 +178,7 @@ class TimerButtonTest {
     }
 
     @Test
-    fun `holding still opens the dial, and letting go changes nothing`() {
+    fun `holding still vibrates and opens the dial, and letting go changes nothing`() {
         touch {
             down(center)
             advanceEventTime(500)
@@ -192,7 +192,24 @@ class TimerButtonTest {
 
         touch { up() }
         assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)
-        assertEquals(emptyList<HapticFeedbackType>(), haptics)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun `after a hold a drag across the open dial does nothing`() {
+        touch {
+            down(center)
+            advanceEventTime(500)
+            by(0, 0)
+            by(-60, 0)
+        }
+        compose.onNodeWithText("Length cap").assertExists()
+        compose.onNodeWithText("Sleep timer").assertDoesNotExist()
+
+        touch { up() }
+        assertEquals(null, timers.progress())
+        assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
     }
 
     @Test

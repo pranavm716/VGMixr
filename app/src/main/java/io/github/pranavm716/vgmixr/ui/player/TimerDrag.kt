@@ -21,6 +21,9 @@ data class TimerDial(val axis: TimerAxis, val picked: Int?)
 
 /** A vibration during a drag. */
 enum class TimerPulse {
+    /** The finger was held still until the dial opened. */
+    HOLD,
+
     /** The drag reached another value. */
     TICK,
 
@@ -75,23 +78,25 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     /** Whether the finger has neither moved nor been held yet, so holding still opens the dial. */
     val canHold: Boolean get() = isTap
 
-    /** The finger held still long enough: the dial opens at its current value. */
-    fun hold() {
-        if (!canHold) return
+    /**
+     * The finger held still long enough: the dial opens at its current value, the sleep timer's if
+     * one runs, else the cap's, and only a drag along it counts from here on. Returns the vibration
+     * this calls for.
+     */
+    fun hold(): TimerPulse? {
+        if (!canHold) return null
         isTap = false
-        dial = TimerDial(if (sleepRuns) TimerAxis.SLEEP else TimerAxis.CAP, null)
+        val held = if (sleepRuns) TimerAxis.SLEEP else TimerAxis.CAP
+        axis = held
+        dial = TimerDial(held, null)
+        return TimerPulse.HOLD
     }
 
     /** The finger is now [dx], [dy] from where it landed. Returns the vibration this calls for. */
     fun moveTo(dx: Float, dy: Float): TimerPulse? {
-        val axis = axis ?: pickAxis(dx, dy)?.also { axis = it }
-        if (axis == null) {
-            // A held dial's bar follows already, but no further than nothing is picked.
-            dial?.let { at = barAt(it.axis, dx, dy).coerceIn(-AXIS_SLOP, AXIS_SLOP) }
-            return null
-        }
+        val axis = axis ?: pickAxis(dx, dy)?.also { axis = it } ?: return null
         at = barAt(axis, dx, dy)
-        val before = dial?.takeIf { it.axis == axis }
+        val before = dial
         val picked = pick(axis, dx, dy, before)
         dial = TimerDial(axis, picked)
         return when (picked) {
@@ -278,7 +283,8 @@ private val ExtendScale = SleepScale(1, 30, 220f / 29, setOf(1, 5, 10, 15, 20, 2
 
 private fun sleepScale(sleepRuns: Boolean) = if (sleepRuns) ExtendScale else SetScale
 
-// A drag's first 10 dp pick its axis. Closer than 12 dp to the start, letting go changes nothing.
+// A drag's first 10 dp pick its axis, unless a hold did. Closer than 12 dp to the start, letting go
+// changes nothing.
 private const val AXIS_SLOP = 10f
 private const val STAY = 12f
 

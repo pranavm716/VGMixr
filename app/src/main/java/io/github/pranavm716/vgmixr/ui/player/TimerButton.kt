@@ -67,7 +67,8 @@ class TimerButtonState {
 /**
  * The timer button, at the far right of the controls: a tap turns the length cap on or off, a drag
  * up or down changes its length only, and a drag left or right sets, extends or cancels the sleep
- * timer (see [TimerDrag]). Each new value vibrates. Holding it still opens the dial ([TimerDialOverlay]) at its current value.
+ * timer (see [TimerDrag]). Each new value vibrates. Holding it still vibrates and opens the dial
+ * ([TimerDialOverlay]) at its current value, for a drag along it only.
  */
 @Composable
 fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
@@ -134,7 +135,7 @@ private fun TimeLeft(sleep: SleepProgress, modifier: Modifier) {
 private val TimerPulse.feedback: HapticFeedbackType
     get() = when (this) {
         TimerPulse.TICK -> HapticFeedbackType.SegmentTick
-        TimerPulse.START -> HapticFeedbackType.LongPress
+        TimerPulse.HOLD, TimerPulse.START -> HapticFeedbackType.LongPress
     }
 
 private val SleepProgress.minutesLeft: Int get() = ((leftMs + 59_999) / 60_000).toInt()
@@ -157,8 +158,7 @@ private suspend fun AwaitPointerEventScope.follow(
             withTimeoutOrNull(holdLeft) { awaitChange(down.id) }
         } else {
             if (drag.canHold) {
-                drag.hold()
-                onMove(null)
+                onMove(drag.hold())
             }
             awaitChange(down.id)
         }
