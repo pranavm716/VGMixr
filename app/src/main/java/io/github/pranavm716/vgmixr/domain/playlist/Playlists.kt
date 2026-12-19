@@ -14,8 +14,9 @@ data class PlaylistSummary(
 )
 
 /**
- * A playlist's page: its tracks, newest first, with when each was added ([addedAt], by track id)
- * and the page's [sort].
+ * A playlist's page: its tracks, newest first, with when each was added ([addedAt], by track id),
+ * the page's [sort], and how often each was played, from anywhere ([playCounts], by track id; none
+ * for one never played).
  */
 data class Playlist(
     val id: Long,
@@ -23,7 +24,8 @@ data class Playlist(
     val isFavorites: Boolean,
     val trackIds: List<String>,
     val addedAt: Map<String, Instant> = emptyMap(),
-    val sort: SortSetting = SortKeys.playlistDefault
+    val sort: SortSetting = SortKeys.playlistDefault,
+    val playCounts: Map<String, Int> = emptyMap()
 )
 
 interface PlaylistRepository {

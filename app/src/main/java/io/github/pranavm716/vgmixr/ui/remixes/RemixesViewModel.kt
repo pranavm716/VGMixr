@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pranavm716.vgmixr.di.DefaultDispatcher
+import io.github.pranavm716.vgmixr.domain.catalog.Catalog
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
 import io.github.pranavm716.vgmixr.domain.catalog.dimmed
+import io.github.pranavm716.vgmixr.domain.history.PlayHistory
 import io.github.pranavm716.vgmixr.domain.offline.OfflineProgress
 import io.github.pranavm716.vgmixr.domain.offline.OfflineStore
 import io.github.pranavm716.vgmixr.domain.offline.offlineProgress
@@ -100,6 +102,7 @@ class RemixesViewModel @Inject constructor(
     private val messages: UserMessages,
     private val userTracks: UserTrackRepository,
     private val sortSettings: SortSettings,
+    private val history: PlayHistory,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
     offline: OfflineStore = OfflineStore.NONE,
     restoreThumbnails: RestoreThumbnails? = null
@@ -117,10 +120,11 @@ class RemixesViewModel @Inject constructor(
             catalog.catalog,
             playback.state.map { it.trackId }.distinctUntilChanged(),
             mode,
-            sortSettings.remixes
-        ) { catalog, playingId, mode, sort ->
+            sortSettings.remixes,
+            history.playCounts
+        ) { catalog, playingId, mode, sort, playCounts ->
             RemixesUiState.Loaded(
-                catalog.sortedUserTracks(sort).map { it.toRow(playingId) },
+                catalog.sortedUserTracks(sort, playCounts).map { it.toRow(playingId) },
                 mode,
                 SortUi(sort, SortKeys.remixes)
             )
@@ -169,7 +173,7 @@ class RemixesViewModel @Inject constructor(
                 messages.post(UserMessage.TrackUnplayable(track.id, track.title, unplayable))
                 return@launch
             }
-            val ids = catalog.playableUserTrackIds(sortSettings.remixes.value)
+            val ids = catalog.playableIds()
             val index = ids.indexOf(trackId)
             if (index >= 0) playback.playFrom(ids, index, QueueContext.Remixes)
         }
@@ -181,7 +185,7 @@ class RemixesViewModel @Inject constructor(
      */
     fun onPlayAll() {
         viewModelScope.launch {
-            val ids = catalog.catalog.first().playableUserTrackIds(sortSettings.remixes.value)
+            val ids = catalog.catalog.first().playableIds()
             if (ids.isNotEmpty()) playback.playAll(ids, QueueContext.Remixes)
         }
     }
@@ -199,10 +203,14 @@ class RemixesViewModel @Inject constructor(
     private fun changeSort(sort: SortSetting) {
         sortSettings.setRemixes(sort)
         viewModelScope.launch {
-            val ids = catalog.catalog.first().playableUserTrackIds(sort)
+            val ids = catalog.catalog.first().playableIds()
             playback.resort(ids, QueueContext.Remixes)
         }
     }
+
+    /** What Remixes plays, in its saved sort. */
+    private suspend fun Catalog.playableIds() =
+        playableUserTrackIds(sortSettings.remixes.value, history.playCounts.first())
 
     /** Adds one track to "Next in queue"; a greyed track can't be queued. */
     fun onQueueTrack(trackId: String) {

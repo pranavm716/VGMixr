@@ -123,6 +123,22 @@ class SortTest {
     }
 
     @Test
+    fun `play count sorts by plays, ties by game then unlinked in either direction`() {
+        val rows = listOf(
+            remix("u", null).copy(playCount = 2),
+            track("never", 0, 1),
+            track("b", 1, 1).copy(playCount = 2),
+            track("most", 1, 2).copy(playCount = 10),
+            track("a", 0, 2).copy(playCount = 2)
+        )
+        assertEquals(listOf("never", "a", "b", "u", "most"), rows.ids(SortKey.PlayCount))
+        assertEquals(
+            listOf("most", "a", "b", "u", "never"),
+            rows.ids(SortKey.PlayCount, Descending)
+        )
+    }
+
+    @Test
     fun `a playlist with an original and its remixes sorts them together by game`() {
         val rows = listOf(
             remix("r1", 0, order = 3, added = 1),

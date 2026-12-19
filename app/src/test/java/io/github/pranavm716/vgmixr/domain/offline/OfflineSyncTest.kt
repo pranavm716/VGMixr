@@ -51,10 +51,23 @@ class OfflineSyncTest {
                 playlist(2, false, "d", "c"),
                 playlist(1, true, "a", "b")
             ),
-            remixSort = SortSetting(SortKey.RecentlyAdded, SortDirection.Ascending)
+            remixSort = SortSetting(SortKey.RecentlyAdded, SortDirection.Ascending),
+            remixPlayCounts = emptyMap()
         )
 
         assertEquals(listOf("b", "a", "yt:old", "yt:new", "c", "d"), order)
+    }
+
+    @Test
+    fun `remixes sorted by play count fill the most played first`() {
+        val order = downloadOrder(
+            catalog,
+            playlists = emptyList(),
+            remixSort = SortSetting(SortKey.PlayCount, SortDirection.Descending),
+            remixPlayCounts = mapOf("yt:old" to 3, "yt:new" to 1)
+        )
+
+        assertEquals(listOf("yt:old", "yt:new"), order)
     }
 
     @Test
@@ -64,7 +77,8 @@ class OfflineSyncTest {
         val order = downloadOrder(
             withRetired,
             playlists = listOf(playlist(1, true, "old", "a")),
-            remixSort = byTitle
+            remixSort = byTitle,
+            remixPlayCounts = emptyMap()
         )
 
         assertEquals(listOf("a", "yt:new", "yt:old"), order)

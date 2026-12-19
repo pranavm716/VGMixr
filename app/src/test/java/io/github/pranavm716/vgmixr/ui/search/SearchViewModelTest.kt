@@ -86,6 +86,7 @@ class SearchViewModelTest {
             messages,
             TestCatalog.clock,
             sortSettings,
+            history,
             main.dispatcher
         )
     }

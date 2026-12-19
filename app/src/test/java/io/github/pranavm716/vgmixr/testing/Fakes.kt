@@ -179,6 +179,7 @@ class FakePlaybackController : PlaybackController {
 
 class FakePlayHistory(initial: List<Play> = emptyList()) : PlayHistory {
     override val plays = MutableStateFlow(initial)
+    override val playCounts = plays.map { plays -> plays.groupingBy { it.trackId }.eachCount() }
 
     override suspend fun record(trackId: String) {
         plays.value += Play(trackId, Instant.EPOCH)

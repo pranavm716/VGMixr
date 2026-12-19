@@ -7,7 +7,7 @@ import java.text.Normalizer
 import java.time.Instant
 
 /** What a collection sorts by. Which keys a collection offers is in [SortKeys]. */
-enum class SortKey { Order, Title, Game, RecentlyAdded, Channel }
+enum class SortKey { Order, Title, Game, RecentlyAdded, Channel, PlayCount }
 
 enum class SortDirection { Ascending, Descending }
 
@@ -29,8 +29,15 @@ data class SortSetting(val key: SortKey, val direction: SortDirection) {
 /** The keys each collection offers, and its default (today's order before sorting existed). */
 object SortKeys {
     val family = listOf(SortKey.Order, SortKey.Title)
-    val playlist = listOf(SortKey.Title, SortKey.Game, SortKey.RecentlyAdded)
-    val remixes = listOf(SortKey.Title, SortKey.Channel, SortKey.Game, SortKey.RecentlyAdded)
+    val playlist =
+        listOf(SortKey.Title, SortKey.Game, SortKey.RecentlyAdded, SortKey.PlayCount)
+    val remixes = listOf(
+        SortKey.Title,
+        SortKey.Channel,
+        SortKey.Game,
+        SortKey.RecentlyAdded,
+        SortKey.PlayCount
+    )
 
     val familyDefault = SortSetting(SortKey.Order, SortDirection.Ascending)
     val playlistDefault = SortSetting(SortKey.RecentlyAdded, SortDirection.Descending)
@@ -41,7 +48,8 @@ object SortKeys {
  * A track as sorting sees it. [title] is the one its row shows. [familyPosition] and [order] place
  * it in the catalog: a linked remix has its original's, and an unlinked one a null
  * [familyPosition]. [addedAt] is when it went into the collection (a playlist entry's, or a user
- * track's own in Remixes); null on a family page.
+ * track's own in Remixes); null on a family page. [playCount] is how often it was played, from
+ * anywhere.
  */
 data class SortRow(
     val id: String,
@@ -50,7 +58,8 @@ data class SortRow(
     val order: Int,
     val isUserTrack: Boolean = false,
     val channel: String? = null,
-    val addedAt: Instant? = null
+    val addedAt: Instant? = null,
+    val playCount: Int = 0
 )
 
 /** [rows] in [setting]'s order, by the roadmap's step 15b rules. */
@@ -65,6 +74,7 @@ fun List<SortRow>.sortedBy(setting: SortSetting): List<SortRow> {
         SortKey.Game -> game(reverseFamilies = descending)
         SortKey.Channel -> main { it.channel?.let(::fold) }.then(game(reverseFamilies = false))
         SortKey.RecentlyAdded -> main { it.addedAt }.then(game(reverseFamilies = false))
+        SortKey.PlayCount -> main { it.playCount }.then(game(reverseFamilies = false))
     }
     return sortedWith(comparator.thenBy { it.id })
 }
@@ -94,10 +104,10 @@ private fun fold(text: String): String =
 private val MARKS = Regex("\\p{Mn}+")
 
 /**
- * [track] as a [SortRow], added to its collection at [addedAt]. A linked remix takes its original's
- * family and order; an unlinked one has no family.
+ * [track] as a [SortRow], added to its collection at [addedAt] and played [playCount] times. A
+ * linked remix takes its original's family and order; an unlinked one has no family.
  */
-fun Catalog.sortRow(track: CatalogTrack, addedAt: Instant?): SortRow {
+fun Catalog.sortRow(track: CatalogTrack, addedAt: Instant?, playCount: Int = 0): SortRow {
     val placed = track.remixOf?.let(::track) ?: track
     return SortRow(
         id = track.id,
@@ -107,7 +117,8 @@ fun Catalog.sortRow(track: CatalogTrack, addedAt: Instant?): SortRow {
         isUserTrack = UserTrackId.isUserTrack(track.id),
         // What its row shows: a credit sorts in its channel's place.
         channel = track.artist,
-        addedAt = addedAt
+        addedAt = addedAt,
+        playCount = playCount
     )
 }
 

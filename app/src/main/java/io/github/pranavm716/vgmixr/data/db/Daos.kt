@@ -175,6 +175,9 @@ interface UserDataDao {
     @Query("SELECT * FROM play_history ORDER BY id")
     fun observeHistory(): Flow<List<PlayHistoryEntity>>
 
+    @Query("SELECT trackId, COUNT(*) AS plays FROM play_history GROUP BY trackId")
+    fun observePlayCounts(): Flow<List<PlayCountRow>>
+
     @Query("UPDATE play_history SET trackId = :newId WHERE trackId = :oldId")
     suspend fun repointHistory(oldId: String, newId: String)
 

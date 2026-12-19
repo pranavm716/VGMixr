@@ -17,6 +17,7 @@
     <string name="sort_game">Game</string>
     <string name="sort_recently_added">Recently added</string>
     <string name="sort_channel">Channel</string>
+    <string name="sort_play_count">Play count</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
     <string name="edit">Edit</string>

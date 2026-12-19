@@ -7,6 +7,7 @@ import io.github.pranavm716.vgmixr.di.DefaultDispatcher
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
 import io.github.pranavm716.vgmixr.domain.catalog.dimmed
+import io.github.pranavm716.vgmixr.domain.history.PlayHistory
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackController
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
 import io.github.pranavm716.vgmixr.domain.search.SearchIndex
@@ -72,6 +73,7 @@ class SearchViewModel @Inject constructor(
     private val messages: UserMessages,
     private val clock: Clock,
     private val sortSettings: SortSettings,
+    private val history: PlayHistory,
     @DefaultDispatcher dispatcher: CoroutineDispatcher
 ) : ViewModel() {
     private val query = MutableStateFlow("")
@@ -130,7 +132,10 @@ class SearchViewModel @Inject constructor(
             val familyId = track.familyId
             val (ids, context) = when {
                 UserTrackId.isUserTrack(trackId) ->
-                    catalog.playableUserTrackIds(sortSettings.remixes.value) to QueueContext.Remixes
+                    catalog.playableUserTrackIds(
+                        sortSettings.remixes.value,
+                        history.playCounts.first()
+                    ) to QueueContext.Remixes
 
                 familyId != null ->
                     catalog.playableFamilyTrackIds(familyId, sortSettings.games.value) to

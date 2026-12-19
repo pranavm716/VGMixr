@@ -13,6 +13,7 @@ import io.github.pranavm716.vgmixr.domain.playback.QueueContext
 import io.github.pranavm716.vgmixr.domain.usertrack.RestoreThumbnails
 import io.github.pranavm716.vgmixr.domain.usertrack.UserTrack
 import io.github.pranavm716.vgmixr.testing.FakeCatalogRepository
+import io.github.pranavm716.vgmixr.testing.FakePlayHistory
 import io.github.pranavm716.vgmixr.testing.FakePlaybackController
 import io.github.pranavm716.vgmixr.testing.FakeSortSettings
 import io.github.pranavm716.vgmixr.testing.FakeThumbnailStore
@@ -92,6 +93,7 @@ class RemixesViewModelTest {
         messages,
         userTracks,
         sortSettings,
+        FakePlayHistory(),
         main.dispatcher
     )
 
@@ -299,6 +301,7 @@ class RemixesViewModelTest {
             messages,
             userTracks,
             sortSettings,
+            FakePlayHistory(),
             main.dispatcher,
             restoreThumbnails = RestoreThumbnails(repository, thumbnails, connectivity)
         )

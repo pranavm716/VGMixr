@@ -16,6 +16,9 @@ class RoomPlayHistory @Inject constructor(private val dao: UserDataDao, private 
     override val plays: Flow<List<Play>> =
         dao.observeHistory().map { rows -> rows.map { Play(it.trackId, it.playedAt) } }
 
+    override val playCounts: Flow<Map<String, Int>> =
+        dao.observePlayCounts().map { rows -> rows.associate { it.trackId to it.plays } }
+
     override suspend fun record(trackId: String) =
         dao.insertHistory(PlayHistoryEntity(trackId = trackId, playedAt = clock.instant()))
 }

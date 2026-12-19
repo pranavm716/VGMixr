@@ -10,6 +10,7 @@ import io.github.pranavm716.vgmixr.domain.sort.SortKey
 import io.github.pranavm716.vgmixr.domain.sort.SortKeys
 import io.github.pranavm716.vgmixr.domain.sort.SortSetting
 import io.github.pranavm716.vgmixr.testing.FakeCatalogRepository
+import io.github.pranavm716.vgmixr.testing.FakePlayHistory
 import io.github.pranavm716.vgmixr.testing.FakePlaybackController
 import io.github.pranavm716.vgmixr.testing.FakePlaybackController.PlayAll
 import io.github.pranavm716.vgmixr.testing.FakePlaybackController.PlayFrom
@@ -53,6 +54,7 @@ class RemixesSortTest {
     )
     private val playback = FakePlaybackController()
     private val sortSettings = FakeSortSettings()
+    private val history = FakePlayHistory()
     private val byChannel = SortSetting(SortKey.Channel, SortDirection.Ascending)
     private val channelOrder = listOf("yt:AAAAAAAAAAA", "yt:CCCCCCCCCCC", "yt:BBBBBBBBBBB")
 
@@ -62,6 +64,7 @@ class RemixesSortTest {
         UserMessages(),
         FakeUserTrackRepository(),
         sortSettings,
+        history,
         main.dispatcher
     )
 
@@ -93,6 +96,27 @@ class RemixesSortTest {
         assertEquals(byChannel, sortSettings.remixes.value)
         assertEquals(channelOrder, viewModel.loaded().rows.map { it.id })
         assertEquals(listOf(Resort(channelOrder, QueueContext.Remixes)), playback.calls)
+    }
+
+    @Test
+    fun `picking play count lists, re-sorts and plays the most played first`() = runTest {
+        listOf("yt:AAAAAAAAAAA", "yt:BBBBBBBBBBB", "yt:AAAAAAAAAAA").forEach { history.record(it) }
+        val order = listOf("yt:AAAAAAAAAAA", "yt:BBBBBBBBBBB", "yt:CCCCCCCCCCC")
+        val viewModel = viewModel()
+
+        viewModel.onSortKey(SortKey.PlayCount)
+        viewModel.onTrackClick("yt:BBBBBBBBBBB")
+        viewModel.onPlayAll()
+
+        assertEquals(order, viewModel.loaded().rows.map { it.id })
+        assertEquals(
+            listOf(
+                Resort(order, QueueContext.Remixes),
+                PlayFrom(order, 1, QueueContext.Remixes),
+                PlayAll(order, QueueContext.Remixes)
+            ),
+            playback.calls
+        )
     }
 
     @Test

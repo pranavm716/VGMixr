@@ -7,6 +7,9 @@ interface PlayHistory {
     /** All plays, oldest first, re-emitted after each new one. */
     val plays: Flow<List<Play>>
 
+    /** How often each track was played, by id; one never played is missing. */
+    val playCounts: Flow<Map<String, Int>>
+
     /** Records a play of [trackId], now. */
     suspend fun record(trackId: String)
 }

@@ -68,16 +68,49 @@ class CollectionSortTest {
     fun `remixes sort by when their links were pasted, or their channel`() {
         assertEquals(
             listOf("yt:new", "yt:old"),
-            catalog.sortedUserTracks(SortKeys.remixesDefault).map { it.id }
+            catalog.sortedUserTracks(SortKeys.remixesDefault, emptyMap()).map { it.id }
         )
         assertEquals(
             listOf("yt:old", "yt:new"),
-            catalog.sortedUserTracks(SortSetting(SortKey.Channel, SortDirection.Ascending))
-                .map { it.id }
+            catalog.sortedUserTracks(
+                SortSetting(SortKey.Channel, SortDirection.Ascending),
+                emptyMap()
+            ).map { it.id }
         )
         assertEquals(
             listOf("yt:new", "yt:old"),
-            catalog.playableUserTrackIds(SortKeys.remixesDefault)
+            catalog.playableUserTrackIds(SortKeys.remixesDefault, emptyMap())
+        )
+    }
+
+    @Test
+    fun `remixes sort by their play counts, one never played counting as none`() {
+        val mostPlayed = SortSetting(SortKey.PlayCount, SortDirection.Descending)
+
+        assertEquals(
+            listOf("yt:old", "yt:new"),
+            catalog.sortedUserTracks(mostPlayed, mapOf("yt:old" to 1)).map { it.id }
+        )
+        assertEquals(
+            listOf("yt:old", "yt:new"),
+            catalog.playableUserTrackIds(mostPlayed, mapOf("yt:old" to 1))
+        )
+    }
+
+    @Test
+    fun `a playlist sorts by its tracks' play counts`() {
+        val playlist = Playlist(
+            id = 7,
+            name = "Mix",
+            isFavorites = false,
+            trackIds = listOf("rse-b", "yt:old", "rse-a"),
+            sort = SortSetting(SortKey.PlayCount, SortDirection.Descending),
+            playCounts = mapOf("rse-a" to 2, "yt:old" to 5)
+        )
+
+        assertEquals(
+            listOf("yt:old", "rse-a", "rse-b"),
+            catalog.playlistTracks(playlist).map { it.id }
         )
     }
 
