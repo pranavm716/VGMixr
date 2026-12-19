@@ -35,6 +35,9 @@ interface PlaybackController {
     /** Adds [trackIds] to the end of the user's queue ("Next in queue"). */
     fun addToQueue(trackIds: List<String>)
 
+    /** Moves entry [index] of "Next from" to the end of the queue (see [PlayQueue.moveToQueue]). */
+    fun moveToQueue(index: Int)
+
     fun togglePlayPause()
 
     /**
@@ -58,7 +61,7 @@ interface PlaybackController {
     /** Moves within the current track; 0 is its start, also for a slice of an album video. */
     fun seekTo(positionMs: Long)
 
-    /** Plays queue entry [index], by the queue screen's rules (see [PlayQueue.jumpTo]). */
+    /** Plays queue entry [index] now; the rest keeps its order (see [PlayQueue.jumpTo]). */
     fun jumpTo(index: Int)
 
     /** Removes upcoming queue entry [index], from "Next in queue" or "Next from". */

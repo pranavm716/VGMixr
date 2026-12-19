@@ -171,6 +171,9 @@ class MediaControllerPlaybackController @Inject constructor(
     override fun moveInQueue(from: Int, to: Int) =
         withController { it.apply(it.queue().move(from, to)) }
 
+    override fun moveToQueue(index: Int) =
+        withController { it.apply(it.queue().moveToQueue(index)) }
+
     override fun removeFromQueue(index: Int) = withController { it.apply(it.queue().remove(index)) }
 
     override fun removeTrack(trackId: String) =

@@ -134,6 +134,20 @@ class QueueKeys {
     }
 }
 
+/**
+ * The list keys of the "Next from" rows, playing [tracks] in order: each by its track, and by its
+ * copy counted from the end, so a row leaving from in front of another copy doesn't hand it its key.
+ * Not by queue position, which a track moving to the queue shifts: the list would lose its place.
+ * (The list can hold thousands of tracks, too many for [carryKeys].)
+ */
+fun nextFromKeys(tracks: List<String>): List<String> {
+    val copies = mutableMapOf<String, Int>()
+    return tracks.asReversed().map { id ->
+        val copy = copies.merge(id, 1, Int::plus)
+        "nextfrom-$id-$copy"
+    }.asReversed()
+}
+
 /** How far to scroll so [row] is wholly inside the viewport ([top] to [bottom]); 0 if it is. */
 fun scrollIntoView(row: RowSpan, top: Float, bottom: Float): Float = when {
     row.top < top -> row.top - top

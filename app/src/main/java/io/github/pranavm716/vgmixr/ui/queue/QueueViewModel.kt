@@ -67,7 +67,10 @@ class QueueViewModel @Inject constructor(
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueueUiState.EMPTY)
 
-    /** Plays entry [index]; a track whose sources are all broken says so instead. */
+    /**
+     * Plays entry [index] now, the rest keeping its order; a track whose sources are all broken
+     * says so instead.
+     */
     fun onJump(index: Int) {
         viewModelScope.launch {
             val trackId = playback.state.value.queue.entries.getOrNull(index)?.trackId
@@ -94,14 +97,14 @@ class QueueViewModel @Inject constructor(
     /** Moves queued entry [from] to [to], dragged by its handle within "Next in queue". */
     fun onMove(from: Int, to: Int) = playback.moveInQueue(from, to)
 
-    /** Adds the track at [index] (from "Next from") to the end of "Next in queue". */
+    /** Moves the track at [index] (from "Next from") to the end of "Next in queue". */
     fun onQueue(index: Int) {
         val trackId = playback.state.value.queue.entries.getOrNull(index)?.trackId ?: return
         viewModelScope.launch {
             val track = repository.catalog.first().track(trackId)
             // A greyed row can't be swiped to the queue; this keeps any other path from it.
             if (track == null || track.dimmed) return@launch
-            playback.addToQueue(listOf(trackId))
+            playback.moveToQueue(index)
             messages.post(UserMessage.AddedToQueue(1))
         }
     }

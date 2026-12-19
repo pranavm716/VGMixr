@@ -128,7 +128,7 @@ class QueueViewModelTest {
     }
 
     @Test
-    fun `swiping a track of the family right adds it to the queue and says so`() = runTest {
+    fun `swiping a track of the family right moves it to the queue and says so`() = runTest {
         playback.state.value = state(listOf(QueueEntry("c", rse), QueueEntry("x", rse)), 0)
 
         viewModel.uiState.test {
@@ -138,7 +138,7 @@ class QueueViewModelTest {
 
                 assertEquals(UserMessage.AddedToQueue(1), awaitItem())
             }
-            assertEquals(listOf(FakePlaybackController.AddToQueue(listOf("x"))), playback.calls)
+            assertEquals(listOf(FakePlaybackController.MoveToQueue(1)), playback.calls)
         }
     }
 
