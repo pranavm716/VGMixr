@@ -44,8 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -59,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pranavm716.vgmixr.R
+import io.github.pranavm716.vgmixr.domain.playback.LengthCap
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
 import io.github.pranavm716.vgmixr.ui.components.ART_ASPECT
 import io.github.pranavm716.vgmixr.ui.components.ArtTile
@@ -69,14 +75,13 @@ import io.github.pranavm716.vgmixr.ui.components.ThumbnailArt
 import kotlin.math.roundToInt
 
 /**
- * Now playing's header, as Spotify's: a chevron that closes the sheet, and "Playing from" over
- * where the track plays from; tapping that opens the family or playlist. The arrow at the end opens
- * the playing video on YouTube. As tall as the mini player, which cross-fades into it at the top of
+ * Now playing's header: the flag that reports the playing stream as wrong (step 15e), lit once
+ * reported, and "Playing from" over where the track plays from; tapping that opens the family or
+ * playlist. The arrow at the end opens the playing video on YouTube. As tall as the mini player, which cross-fades into it at the top of
  * the sheet.
  */
 @Composable
 fun NowPlayingHeader(
-    onClose: () -> Unit,
     onOpenPlayingFrom: (PlayingFromUi) -> Unit,
     viewModel: NowPlayingViewModel = hiltViewModel()
 ) {
@@ -92,10 +97,18 @@ fun NowPlayingHeader(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onClose) {
+        val reported = visible?.reported == true
+        IconButton(onClick = viewModel::onReport) {
             Icon(
-                painterResource(R.drawable.ic_chevron_down),
-                contentDescription = stringResource(R.string.close_now_playing)
+                painterResource(if (reported) R.drawable.ic_flag_filled else R.drawable.ic_flag),
+                contentDescription = stringResource(
+                    if (reported) R.string.report_remove else R.string.report_wrong_source
+                ),
+                tint = if (reported) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    LocalContentColor.current
+                }
             )
         }
         // The tap target is as wide as the text and as tall as the header, with no ripple.
@@ -118,7 +131,7 @@ fun NowPlayingHeader(
                 PlayingFromText(playingFrom)
             }
         }
-        // As wide as the chevron, also when empty, so the context sits in the middle.
+        // As wide as the flag, also when empty, so the context sits in the middle.
         if (youtubeUrl != null) {
             IconButton(onClick = { uriHandler.openUri(youtubeUrl) }) {
                 Icon(
@@ -162,7 +175,8 @@ private fun PlayingFromText(playingFrom: PlayingFromUi?) {
  * Now playing's body, Shuttle's look: the 16:9 art, the title over its game chips, the seek
  * bar between the elapsed time and the length, previous / play-pause / next, and under them the
  * row of add to playlist (start), the favorite heart (centered) and the queue button (end). The
- * title, seek bar and controls are one group, sitting low; the art is centered above it, between
+ * controls end in the timer button, whose dial ([TimerDialOverlay]) covers the lower part while it
+ * is dragged. The title, seek bar and controls are one group, sitting low; the art is centered above it, between
  * the header's text and the title's letters (layout E of roadmap 13b's mockups).
  * Tapping the title or chips opens the track's own family ([onOpenFamily]), also when it plays
  * from a playlist, to reach the tracks around it; a user track's opens the Remixes tab
@@ -182,6 +196,7 @@ fun NowPlayingScreen(
     val visible = state as? NowPlayingUiState.Visible ?: return
     val background = MaterialTheme.colorScheme.background
     val tint = gameTint(visible.chips)
+    val timer = remember { TimerButtonState() }
     Column(
         Modifier
             .fillMaxSize()
@@ -265,13 +280,13 @@ fun NowPlayingScreen(
         }
         Spacer(Modifier.height((INFO_TO_SEEK - INFO_NUDGE) / 2))
         Column(Modifier.padding(horizontal = SIDE_MARGIN)) {
-            SeekRow(viewModel)
+            SeekRow(viewModel, timer)
             Spacer(Modifier.height(16.dp))
             Controls(
                 visible.isPlaying,
                 visible.isLoading,
                 visible.shuffle,
-                visible.reported,
+                timer,
                 viewModel
             )
         }
@@ -308,6 +323,7 @@ fun NowPlayingScreen(
         }
         Spacer(Modifier.height(BOTTOM_MARGIN))
     }
+    TimerDialOverlay(timer, viewModel)
 }
 
 /**
@@ -328,13 +344,18 @@ private fun TrackArt(art: NowPlayingArt, stretch: Modifier = Modifier, offset: (
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeekRow(viewModel: NowPlayingViewModel) {
+private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
     val progress = viewModel.progress.collectAsStateWithLifecycle().value
     val duration = progress.durationMs?.takeIf { it > 0 }
     // While dragging, the thumb and the elapsed time follow the finger; the seek happens on release.
     var dragged by remember { mutableStateOf<Float?>(null) }
     val fraction = dragged ?: progress.fraction()
     val accent = MaterialTheme.colorScheme.primary
+    val cap = viewModel.cap.collectAsStateWithLifecycle().value
+    // Where the length cap ends this track; while the cap is dragged, where the new one would.
+    val picked = timer.dial?.takeIf { it.axis == TimerAxis.CAP }?.picked
+    val mark = (if (picked != null) LengthCap(on = true, picked) else cap).markAt(duration)
+    val markColor = LocalContentColor.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TimeText(formatTime(if (duration != null) (fraction * duration).toLong() else 0))
         Slider(
@@ -357,7 +378,10 @@ private fun SeekRow(viewModel: NowPlayingViewModel) {
             track = { sliderState ->
                 SliderDefaults.Track(
                     sliderState = sliderState,
-                    modifier = Modifier.height(3.dp),
+                    modifier = Modifier.height(3.dp).drawWithContent {
+                        drawContent()
+                        if (mark != null) drawCapMark(mark, markColor)
+                    },
                     colors = SliderDefaults.colors(
                         activeTrackColor = accent,
                         inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
@@ -370,6 +394,17 @@ private fun SeekRow(viewModel: NowPlayingViewModel) {
         )
         TimeText(duration?.let(::formatTime) ?: "–:––")
     }
+}
+
+/** A small upright line across the seek bar's track, [at] of its width. */
+private fun DrawScope.drawCapMark(at: Float, color: Color) {
+    val mark = Size(2.dp.toPx(), 12.dp.toPx())
+    drawRoundRect(
+        color,
+        topLeft = Offset(size.width * at - mark.width / 2, (size.height - mark.height) / 2),
+        size = mark,
+        cornerRadius = CornerRadius(1.dp.toPx())
+    )
 }
 
 @Composable
@@ -386,11 +421,11 @@ private fun Controls(
     isPlaying: Boolean,
     isLoading: Boolean,
     shuffle: Boolean,
-    reported: Boolean,
+    timer: TimerButtonState,
     viewModel: NowPlayingViewModel
 ) {
     // Spotify's row: each control centered a fixed distance from the middle, play/pause on it.
-    // The far right reports the playing stream as wrong (step 15e), lit like shuffle once reported.
+    // The far right is the timer button (step 15g).
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         ControlSlot(-OUTER_OFFSET) {
             IconButton(onClick = viewModel::onShuffle, Modifier.requiredSize(48.dp)) {
@@ -449,22 +484,7 @@ private fun Controls(
             }
         }
         ControlSlot(OUTER_OFFSET) {
-            IconButton(onClick = viewModel::onReport, Modifier.requiredSize(48.dp)) {
-                Icon(
-                    painterResource(
-                        if (reported) R.drawable.ic_flag_filled else R.drawable.ic_flag
-                    ),
-                    contentDescription = stringResource(
-                        if (reported) R.string.report_remove else R.string.report_wrong_source
-                    ),
-                    tint = if (reported) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
-                    modifier = Modifier.requiredSize(FLAG_ICON)
-                )
-            }
+            TimerButton(timer, viewModel)
         }
     }
 }
@@ -486,8 +506,6 @@ private val SHUFFLE_ICON = 31.5.dp
 
 // Glyph 23.8 x 22 (Spotify's 21.5 x 23.8).
 private val SKIP_ICON = 44.dp
-
-private val FLAG_ICON = 33.dp
 
 // The circle is Spotify's; its triangle 15.6 x 19.8 (Spotify's 17.2 x 19.5).
 private val PLAY_SIZE = 64.dp

@@ -42,9 +42,12 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     private var axis: TimerAxis? = null
     private var isTap = true
 
+    /** Whether the finger has neither moved nor been held yet, so holding still opens the dial. */
+    val canHold: Boolean get() = isTap
+
     /** The finger held still long enough: the dial opens at its current value. */
     fun hold() {
-        if (axis != null) return
+        if (!canHold) return
         isTap = false
         dial = TimerDial(if (sleepRuns) TimerAxis.SLEEP else TimerAxis.CAP, null)
     }

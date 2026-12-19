@@ -51,7 +51,7 @@ class OpenOnYouTubeTest {
         compose.setContent {
             VGMixrTheme {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    NowPlayingHeader(onClose = {}, onOpenPlayingFrom = {}, viewModel)
+                    NowPlayingHeader(onOpenPlayingFrom = {}, viewModel)
                 }
             }
         }
@@ -70,7 +70,7 @@ class OpenOnYouTubeTest {
     fun `a track without a video has no arrow`() {
         show(listOf(Source.Local("rse/route-101.flac", null)))
 
-        compose.onNodeWithContentDescription("Close now playing", ignoreCase = true).assertExists()
+        compose.onNodeWithContentDescription("Report wrong source").assertExists()
         compose.onNodeWithContentDescription("Open on YouTube").assertDoesNotExist()
     }
 }

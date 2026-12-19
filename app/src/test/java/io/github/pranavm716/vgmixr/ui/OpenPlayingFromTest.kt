@@ -41,7 +41,7 @@ class OpenPlayingFromTest {
             VGMixrTheme {
                 VGMixrApp(
                     navController,
-                    nowPlayingHeader = { _, open -> openPlayingFrom = open },
+                    nowPlayingHeader = { open -> openPlayingFrom = open },
                     // The header shows on the open sheet.
                     nowPlayingOpen = remember { mutableStateOf(true) }
                 )
