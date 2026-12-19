@@ -136,6 +136,24 @@ class TimerDragTest {
     }
 
     @Test
+    fun `while the finger is on the current cap, its tick is the picked one`() {
+        val ticks = capTicks(cap, picked = null)
+        assertEquals(DialTick(0f, 24f, TickKind.PICKED, "3:00"), ticks.single { it.at == 0f })
+        assertEquals(1, ticks.count { it.kind != TickKind.PLAIN })
+    }
+
+    @Test
+    fun `the ticks grow in from the button outward, and all end full`() {
+        val ats = listOf(0f, -70f, 140f)
+        fun shown(progress: Float) = ats.map { tickReveal(progress, it, farthest = 140f) }
+
+        assertEquals(listOf(0f, 0f, 0f), shown(0f))
+        val (near, middle, far) = shown(0.5f)
+        assertEquals(true, near > middle && middle > far)
+        assertEquals(listOf(1f, 1f, 1f), shown(1f))
+    }
+
+    @Test
     fun `the sleep ticks run left from 24 to 244 dp, with Off on the right while a timer runs`() {
         val setting = sleepTicks(sleepRuns = false, picked = 30)
         assertEquals(12, setting.size)

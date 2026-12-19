@@ -1,5 +1,9 @@
 package io.github.pranavm716.vgmixr.ui.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +17,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +31,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -44,17 +53,49 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pranavm716.vgmixr.R
 import io.github.pranavm716.vgmixr.domain.playback.LengthCap
 import io.github.pranavm716.vgmixr.domain.playback.SleepProgress
+import kotlin.math.abs
 
 /**
  * The timer button's dial, over the lower part of now playing while the button is dragged or held:
  * ticks along the drag around the button, and a bubble naming what is being set and its value. It
- * only shows; the touch stays with [TimerButton].
+ * only shows; the touch stays with [TimerButton]. It opens with the ticks growing in from the button
+ * outward, each in its place, so the finger's aim never moves; let go, it fades as it was.
  */
 @Composable
 fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
-    val dial = state.dial ?: return
     val cap by viewModel.cap.collectAsStateWithLifecycle()
     val sleep by viewModel.sleep.collectAsStateWithLifecycle()
+    val dial = state.dial
+    val alpha = animateFloatAsState(
+        if (dial != null) 1f else 0f,
+        tween(if (dial != null) FADE_IN_MS else FADE_OUT_MS),
+        label = "timer dial"
+    )
+    // What the dial last showed, kept while it fades: letting go already changed the cap or timer.
+    val last = remember { mutableStateOf<ShownDial?>(null) }
+    if (dial != null) last.value = ShownDial(dial, cap, sleep)
+    val visible by remember { derivedStateOf { state.dial != null || alpha.value > 0f } }
+    val shown = last.value
+    if (!visible || shown == null) return
+    DialContent(state, shown, { alpha.value }) { TimerIcon(state.iconCapOn(cap), sleep) }
+}
+
+/** A dial with the cap and sleep timer it was drawn for. */
+private data class ShownDial(val dial: TimerDial, val cap: LengthCap, val sleep: SleepProgress?)
+
+@Composable
+private fun DialContent(
+    state: TimerButtonState,
+    shown: ShownDial,
+    alpha: () -> Float,
+    icon: @Composable () -> Unit
+) {
+    val (dial, cap, sleep) = shown
+    // Per axis: a held dial that a drag turns the other way opens anew.
+    val reveal = remember(dial.axis) { Animatable(0f) }
+    LaunchedEffect(reveal) {
+        reveal.animateTo(1f, tween(REVEAL_MS, easing = LinearOutSlowInEasing))
+    }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val isCap = dial.axis == TimerAxis.CAP
     val ticks =
@@ -68,9 +109,11 @@ fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
     )
     val labelStyle = MaterialTheme.typography.bodySmall
     val off = stringResource(R.string.timer_off)
+    val farthest = ticks.maxOf { abs(it.at) }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha() }
             .onGloballyPositioned { origin = it.positionInRoot() }
             .drawBehind {
                 val center = state.center - origin
@@ -82,6 +125,7 @@ fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
                         if (isOff && dial.picked == 0) tick.copy(kind = TickKind.PICKED) else tick
                     drawTick(
                         lit,
+                        tickReveal(reveal.value, tick.at, farthest),
                         if (isOff) off else tick.label,
                         isCap,
                         center,
@@ -111,7 +155,14 @@ fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
         } else {
             center.y - SLEEP_BUBBLE_TOP
         }
-        Bubble(caption(dial, sleep), value(dial, cap, sleep), left.dp, top.dp)
+        Bubble(caption(dial, sleep), value(dial, cap, sleep), left.dp, top.dp) {
+            // Grows out of the dial's side, from just short of full size.
+            val size = BUBBLE_FROM + (1 - BUBBLE_FROM) * reveal.value
+            scaleX = size
+            scaleY = size
+            this.alpha = reveal.value
+            transformOrigin = if (isCap) TransformOrigin(1f, 0.5f) else TransformOrigin(0.5f, 1f)
+        }
         // The icon again, above the scrim.
         Box(
             Modifier
@@ -121,7 +172,7 @@ fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
                 }
                 .size(48.dp),
             contentAlignment = Alignment.Center
-        ) { TimerIcon(state.iconCapOn(cap), sleep) }
+        ) { icon() }
     }
 }
 
@@ -166,11 +217,18 @@ private fun value(dial: TimerDial, cap: LengthCap, sleep: SleepProgress?): Strin
 }
 
 @Composable
-private fun Bubble(caption: String, value: String, left: Dp, top: Dp) {
+private fun Bubble(
+    caption: String,
+    value: String,
+    left: Dp,
+    top: Dp,
+    layer: GraphicsLayerScope.() -> Unit
+) {
     val fill = lerp(MaterialTheme.colorScheme.background, Color.White, 0.09f)
     Column(
         Modifier
             .offset(left, top)
+            .graphicsLayer(layer)
             .size(BUBBLE_WIDTH.dp, BUBBLE_HEIGHT.dp)
             .background(fill, RoundedCornerShape(12.dp)),
         verticalArrangement = Arrangement.Center,
@@ -214,11 +272,12 @@ private fun DrawScope.drawScrim(background: Color, top: Float) {
 private data class TickColors(val picked: Color, val strong: Color, val plain: Color)
 
 /**
- * Draws [tick] with its [label] around the button's [center]: the cap's lie left of the button,
+ * Draws [tick], [grown] so far (0 to 1), with its [label] around the button's [center]: the cap's lie left of the button,
  * growing left from one edge; the sleep timer's stand above it, growing up from one line.
  */
 private fun DrawScope.drawTick(
     tick: DialTick,
+    grown: Float,
     label: String?,
     isCap: Boolean,
     center: Offset,
@@ -233,7 +292,7 @@ private fun DrawScope.drawTick(
         else -> colors.plain
     }
     val thickness = 2.dp.toPx()
-    val length = tick.length.dp.toPx()
+    val length = tick.length.dp.toPx() * grown
     val edge = if (isCap) {
         Offset(center.x - CAP_TICKS_RIGHT.toPx(), center.y + tick.at.dp.toPx())
     } else {
@@ -247,7 +306,8 @@ private fun DrawScope.drawTick(
             Offset(edge.x - thickness / 2, edge.y - length)
         },
         size = if (isCap) Size(length, thickness) else Size(thickness, length),
-        cornerRadius = CornerRadius(1.dp.toPx())
+        cornerRadius = CornerRadius(1.dp.toPx()),
+        alpha = grown
     )
     if (label == null) return
     val text = measurer.measure(
@@ -266,9 +326,16 @@ private fun DrawScope.drawTick(
                 edge.x - text.size.width / 2f,
                 center.y - SLEEP_LABELS_CENTER.toPx() - text.size.height / 2f
             )
-        }
+        },
+        alpha = grown
     )
 }
+
+// Quick: the finger is already moving when the dial opens.
+private const val FADE_IN_MS = 150
+private const val FADE_OUT_MS = 200
+private const val REVEAL_MS = 350
+private const val BUBBLE_FROM = 0.85f
 
 // All measured from the button's center, as in the step 15g mockup.
 private val SCRIM_TOP = 295.dp

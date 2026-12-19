@@ -125,12 +125,15 @@ enum class TickKind {
  */
 data class DialTick(val at: Float, val length: Float, val kind: TickKind, val label: String?)
 
-/** The length cap's dial: every length, longer ones above the button. */
+/**
+ * The length cap's dial: every length, longer ones above the button. With nothing [picked] the finger
+ * is on the current cap, whose tick then counts as the picked one.
+ */
 fun capTicks(cap: LengthCap, picked: Int?): List<DialTick> = LengthCap.LENGTHS.map { seconds ->
     val steps = LengthCap.LENGTHS.indexOf(seconds) - LengthCap.LENGTHS.indexOf(cap.seconds)
     val wholeMinute = seconds % 60 == 0
     val kind = when (seconds) {
-        picked -> TickKind.PICKED
+        picked ?: cap.seconds -> TickKind.PICKED
         cap.seconds -> TickKind.CURRENT
         else -> TickKind.PLAIN
     }
@@ -171,6 +174,15 @@ fun sleepTicks(sleepRuns: Boolean, picked: Int?): List<DialTick> {
     return if (sleepRuns) listOf(off) + ticks else ticks
 }
 
+/**
+ * How much of the tick [at] shows, from 0 to 1, when the opening dial is at [progress]: the ticks
+ * grow in one after the other, from the button to the [farthest].
+ */
+fun tickReveal(progress: Float, at: Float, farthest: Float): Float {
+    val delay = REVEAL_SPREAD * abs(at) / farthest
+    return ((progress - delay) / (1 - REVEAL_SPREAD)).coerceIn(0f, 1f)
+}
+
 /** The time left on a sleep timer, as `mm:ss`, or `hh:mm:ss` from an hour up; a begun second counts. */
 fun formatTimeLeft(ms: Long): String {
     val total = ceil(ms / 1000.0).toLong()
@@ -198,6 +210,9 @@ private fun sleepScale(sleepRuns: Boolean) = if (sleepRuns) ExtendScale else Set
 // A drag's first 10 dp pick its axis. Closer than 12 dp to the start, letting go changes nothing.
 private const val AXIS_SLOP = 10f
 private const val STAY = 12f
+
+// The share of the dial's opening after which its farthest tick starts to grow.
+private const val REVEAL_SPREAD = 0.6f
 
 private const val CAP_FIRST = 20f
 private const val CAP_STEP = 10f
