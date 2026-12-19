@@ -7,7 +7,9 @@ import dagger.hilt.components.SingletonComponent
 import io.github.pranavm716.vgmixr.data.settings.PrefsAccentSetting
 import io.github.pranavm716.vgmixr.data.settings.PrefsBackgroundSetting
 import io.github.pranavm716.vgmixr.data.settings.PrefsHoldSettings
+import io.github.pranavm716.vgmixr.data.settings.PrefsQueueStore
 import io.github.pranavm716.vgmixr.data.settings.PrefsSortSettings
+import io.github.pranavm716.vgmixr.domain.playback.QueueStore
 import io.github.pranavm716.vgmixr.domain.settings.AccentSetting
 import io.github.pranavm716.vgmixr.domain.settings.BackgroundSetting
 import io.github.pranavm716.vgmixr.domain.settings.HoldSettings
@@ -27,4 +29,7 @@ object SettingsModule {
 
     @Provides
     fun provideSortSettings(settings: PrefsSortSettings): SortSettings = settings
+
+    @Provides
+    fun provideQueueStore(store: PrefsQueueStore): QueueStore = store
 }

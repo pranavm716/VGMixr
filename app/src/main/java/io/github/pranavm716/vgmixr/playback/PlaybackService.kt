@@ -51,7 +51,9 @@ import io.github.pranavm716.vgmixr.domain.playback.PlaybackDiagnostics
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
 import io.github.pranavm716.vgmixr.domain.playback.QueueEdit
 import io.github.pranavm716.vgmixr.domain.playback.QueueEntry
+import io.github.pranavm716.vgmixr.domain.playback.QueueStore
 import io.github.pranavm716.vgmixr.domain.playback.ResolveFailure
+import io.github.pranavm716.vgmixr.domain.playback.SavedQueue
 import io.github.pranavm716.vgmixr.domain.playback.ShuffleSetting
 import io.github.pranavm716.vgmixr.domain.playback.SourceFailure
 import io.github.pranavm716.vgmixr.domain.playback.leftCatalog
@@ -129,6 +131,9 @@ class PlaybackService : MediaSessionService() {
 
     @Inject
     lateinit var connectivity: Connectivity
+
+    @Inject
+    lateinit var queueStore: QueueStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val artwork by lazy {
@@ -238,6 +243,19 @@ class PlaybackService : MediaSessionService() {
             }
         }
         player.addListener(PlayRecording(player, nextPresses))
+        player.addListener(QueueSaving())
+        // The queue Android killed the app with comes back, paused where it was; a tap that got in
+        // first wins.
+        scope.launch {
+            val restored = restoredQueue() ?: return@launch
+            if (player.mediaItemCount == 0) {
+                player.setMediaItems(
+                    restored.mediaItems,
+                    restored.startIndex,
+                    restored.startPositionMs
+                )
+            }
+        }
         player.addListener(Shuffling(player, shuffleSetting, recentPlays, scope))
         player.addListener(
             object : Player.Listener {
@@ -320,6 +338,37 @@ class PlaybackService : MediaSessionService() {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
+        /**
+         * Play with nothing queued (Bluetooth or the system's media controls after the app was
+         * killed) resumes the saved queue. Only its current track when the system just wants to show
+         * what would play.
+         */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            scope.launch {
+                val restored = restoredQueue()
+                when {
+                    restored == null ->
+                        result.setException(UnsupportedOperationException("no saved queue"))
+
+                    isForPlayback -> result.set(restored)
+
+                    else -> result.set(
+                        MediaSession.MediaItemsWithStartPosition(
+                            listOf(restored.mediaItems[restored.startIndex]),
+                            0,
+                            restored.startPositionMs
+                        )
+                    )
+                }
+            }
+            return result
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -339,6 +388,21 @@ class PlaybackService : MediaSessionService() {
             }
             return items
         }
+    }
+
+    /**
+     * The saved queue as player items, built as [Callback.onAddMediaItems] builds the app's: a track
+     * that left the catalog since gets an item with no source, so it is skipped. Null if none.
+     */
+    private suspend fun restoredQueue(): MediaSession.MediaItemsWithStartPosition? {
+        val saved = queueStore.load()?.restorable() ?: return null
+        val catalog = catalog.filterNotNull().first()
+        val fresh = freshMarks().also { marks.value = it }
+        val items = saved.entries.map {
+            catalog.startItem(it.trackId, it.context, it.listIndex, fresh, artwork)
+        }
+        diagnostics.log("restore ${items.size} tracks at #${saved.current}")
+        return MediaSession.MediaItemsWithStartPosition(items, saved.current, saved.positionMs)
     }
 
     /** The marks as they are now, minus downloaded videos (which play whatever their mark). */
@@ -472,6 +536,31 @@ class PlaybackService : MediaSessionService() {
             scope.launch {
                 brokenSources.mark(mark.videoId, trackId, mark.reason, mark.detail)
                 diagnostics.log("mark ${mark.videoId} broken: ${mark.reason.key} ($trackId)")
+            }
+        }
+    }
+
+    /**
+     * Saves the queue whenever it or the track playing changes, and the position on a pause or seek, so
+     * the queue survives Android killing the app. A queue that ended saves its last track from the
+     * start.
+     */
+    private inner class QueueSaving : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_POSITION_DISCONTINUITY
+                )
+            ) {
+                val queue = player.queue()
+                val position = if (player.playbackState == Player.STATE_ENDED) {
+                    0
+                } else {
+                    player.currentPosition
+                }
+                queueStore.save(SavedQueue(queue.entries, queue.current, position))
             }
         }
     }
