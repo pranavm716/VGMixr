@@ -165,9 +165,9 @@ private suspend fun AwaitPointerEventScope.awaitChange(id: PointerId): PointerIn
 }
 
 /**
- * Material Symbols' "timer", drawn in parts: the ring fills with the accent, clockwise from the top,
- * as the sleep timer runs; the hand (and without a sleep timer the ring too) is the accent while the
- * cap is on.
+ * Material Symbols' "timer", drawn in parts: the ring starts full of the accent with the sleep timer
+ * and drains counterclockwise, down to the top, as it runs; the hand (and without a sleep timer the
+ * ring too) is the accent while the cap is on.
  */
 @Composable
 fun TimerIcon(capOn: Boolean, sleep: SleepProgress?, modifier: Modifier = Modifier) {
@@ -184,11 +184,11 @@ fun TimerIcon(capOn: Boolean, sleep: SleepProgress?, modifier: Modifier = Modifi
                 RingCenter,
                 style = ring
             )
-            if (sleep != null && sleep.fraction > 0f) {
+            if (sleep != null && sleep.fraction < 1f) {
                 drawArc(
                     accent,
                     startAngle = -90f,
-                    sweepAngle = 360f * sleep.fraction,
+                    sweepAngle = 360f * (1 - sleep.fraction),
                     useCenter = false,
                     topLeft = RingCenter - Offset(RING_RADIUS, RING_RADIUS),
                     size = Size(RING_RADIUS * 2, RING_RADIUS * 2),
@@ -223,7 +223,7 @@ private const val ICON_BOX = 960f
 private val RingCenter = Offset(480f, 520f)
 private const val RING_RADIUS = 320f
 
-// The set timer's ring before it fills: grey on every background.
+// The set timer's ring where it has drained: grey on every background.
 private const val RING_REST_ALPHA = 0.27f
 
 private const val HOLD_MS = 400L
