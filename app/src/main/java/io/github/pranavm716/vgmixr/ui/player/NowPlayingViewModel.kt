@@ -5,10 +5,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pranavm716.vgmixr.domain.catalog.Catalog
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
+import io.github.pranavm716.vgmixr.domain.playback.LengthCap
+import io.github.pranavm716.vgmixr.domain.playback.LengthCapSetting
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackController
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackState
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
+import io.github.pranavm716.vgmixr.domain.playback.SleepProgress
+import io.github.pranavm716.vgmixr.domain.playback.SleepTimers
 import io.github.pranavm716.vgmixr.domain.playback.homeContext
 import io.github.pranavm716.vgmixr.domain.playback.mixPlaylistOf
 import io.github.pranavm716.vgmixr.domain.playback.playableStreams
@@ -19,12 +23,15 @@ import io.github.pranavm716.vgmixr.domain.report.WrongSourceReports
 import io.github.pranavm716.vgmixr.domain.settings.HoldSettings
 import io.github.pranavm716.vgmixr.domain.usertrack.UserTrackId
 import io.github.pranavm716.vgmixr.ui.components.ChipUi
+import java.time.Clock
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -101,7 +108,9 @@ class NowPlayingViewModel @Inject constructor(
     private val playback: PlaybackController,
     private val playlists: PlaylistRepository,
     private val hold: HoldSettings = HoldSettings.NONE,
-    private val reports: WrongSourceReports = WrongSourceReports.NONE
+    private val reports: WrongSourceReports = WrongSourceReports.NONE,
+    private val lengthCap: LengthCapSetting = LengthCapSetting.NONE,
+    private val sleepTimers: SleepTimers = SleepTimers(Clock.systemUTC())
 ) : ViewModel() {
     // The playing track's playlists, and the ones the Playlists tab's long press plays: where a
     // track from a Playlists mix opens.
@@ -140,6 +149,22 @@ class NowPlayingViewModel @Inject constructor(
             PlaybackProgress(positionMs = 0, durationMs = null)
         )
 
+    /** The length cap the timer button shows and sets. */
+    val cap: StateFlow<LengthCap> = lengthCap.cap
+
+    /** The running sleep timer, each second, or null; apart from [uiState], as [progress] is. */
+    val sleep: StateFlow<SleepProgress?> =
+        sleepTimers.timer.flatMapLatest {
+            flow {
+                while (true) {
+                    val now = sleepTimers.progress()?.takeIf { it.leftMs > 0 }
+                    emit(now)
+                    // To the next full second left.
+                    delay(now?.let { (it.leftMs - 1) % 1000 + 1 } ?: break)
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** The playing track's id, which a swipe waits on to change before the art settles. */
     val trackId: StateFlow<String?> =
         playback.state.map { it.trackId }
@@ -165,6 +190,15 @@ class NowPlayingViewModel @Inject constructor(
         val trackId = playback.state.value.trackId ?: return
         val positionMs = progress.value.positionMs
         viewModelScope.launch { reports.toggle(trackId, positionMs) }
+    }
+
+    /** A tap or drag on the timer button let go. */
+    fun onTimer(command: TimerCommand) = when (command) {
+        TimerCommand.ToggleCap -> lengthCap.set(cap.value.copy(on = !cap.value.on))
+        is TimerCommand.SetCap -> lengthCap.set(cap.value.copy(seconds = command.seconds))
+        is TimerCommand.StartSleep -> sleepTimers.start(command.minutes)
+        is TimerCommand.ExtendSleep -> sleepTimers.extend(command.minutes)
+        TimerCommand.CancelSleep -> sleepTimers.clear()
     }
 
     /** Favorites the playing track, or unfavorites it if the heart shows it as one. */

@@ -89,7 +89,7 @@ A report made on a catalog other than today's manifest is tagged "older catalog"
 
 ## `reports.json`
 
-Wrong-source reports (roadmap step 15e): the flag at the far right of now playing's controls reports that the playing track's stream is the wrong audio (another track, a remix, the wrong version, a bad cut). A second tap on the same track takes the report back; the flag shows in the accent color while the track is reported. Unlike a broken mark, a report never changes playback: the video keeps playing until a rebuild replaces it.
+Wrong-source reports (roadmap step 15e): the flag at the start of now playing's header reports that the playing track's stream is the wrong audio (another track, a remix, the wrong version, a bad cut). A second tap on the same track takes the report back; the flag is filled in while the track is reported. Unlike a broken mark, a report never changes playback: the video keeps playing until a rebuild replaces it.
 
 A report names the video playback would pick: the track's first `stream` source whose video isn't marked broken. One per track. The file is the only copy (dev diagnostics, not user data: not in Room, not in backups), next to `broken.json`: `/sdcard/Android/data/io.github.pranavm716.vgmixr/files/reports.json`, rewritten whole on every change. After each catalog import, a report whose track no longer picks the reported video (the fix shipped, or the track left the catalog) is dropped.
 

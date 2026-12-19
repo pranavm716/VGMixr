@@ -35,7 +35,8 @@ class PrefsQueueStore @Inject constructor(@ApplicationContext context: Context) 
                 )
             },
             current = saved.current,
-            positionMs = saved.positionMs
+            positionMs = saved.positionMs,
+            durationMs = saved.durationMs
         )
     }
 
@@ -46,7 +47,8 @@ class PrefsQueueStore @Inject constructor(@ApplicationContext context: Context) 
             val saved = QueueJson(
                 entries = queue.entries.map { EntryJson(it.trackId, it.context.key, it.listIndex) },
                 current = queue.current,
-                positionMs = queue.positionMs
+                positionMs = queue.positionMs,
+                durationMs = queue.durationMs
             )
             putString(QUEUE, json.encodeToString(QueueJson.serializer(), saved))
         }
@@ -56,7 +58,8 @@ class PrefsQueueStore @Inject constructor(@ApplicationContext context: Context) 
     private data class QueueJson(
         val entries: List<EntryJson>,
         val current: Int,
-        val positionMs: Long
+        val positionMs: Long,
+        val durationMs: Long? = null
     )
 
     @Serializable

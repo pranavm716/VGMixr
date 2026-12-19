@@ -16,6 +16,8 @@ import io.github.pranavm716.vgmixr.domain.offline.RecentCutoff
 import io.github.pranavm716.vgmixr.domain.playback.BrokenMark
 import io.github.pranavm716.vgmixr.domain.playback.BrokenReason
 import io.github.pranavm716.vgmixr.domain.playback.BrokenSources
+import io.github.pranavm716.vgmixr.domain.playback.LengthCap
+import io.github.pranavm716.vgmixr.domain.playback.LengthCapSetting
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackController
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackEvent
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
@@ -440,5 +442,13 @@ class FakeWrongSourceReports(initial: List<WrongSourceReport> = emptyList()) : W
             reports.value +
                 WrongSourceReport(trackId, "v", 0, null, positionMs, Instant.EPOCH, null)
         }
+    }
+}
+
+class FakeLengthCapSetting(initial: LengthCap = LengthCap()) : LengthCapSetting {
+    override val cap = MutableStateFlow(initial)
+
+    override fun set(cap: LengthCap) {
+        this.cap.value = cap
     }
 }

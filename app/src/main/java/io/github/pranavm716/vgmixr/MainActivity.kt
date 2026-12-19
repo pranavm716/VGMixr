@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                     onPlayTab = ::playTab,
                     miniPlayer = { sheet, open -> MiniPlayerBar(sheet, onOpenNowPlaying = open) },
                     miniPlayerInSheet = { MiniPlayerInSheet() },
-                    nowPlayingHeader = { close, open -> NowPlayingHeader(close, open) },
+                    nowPlayingHeader = { open -> NowPlayingHeader(open) },
                     nowPlaying = { openQueue, addToPlaylist, openFamily, openRemixes ->
                         NowPlayingScreen(
                             onOpenQueue = openQueue,

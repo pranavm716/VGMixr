@@ -1,10 +1,16 @@
 package io.github.pranavm716.vgmixr.domain.playback
 
 /**
- * The play queue as saved for after Android kills the app: its [entries], the [current] one and
- * how far into it playback was ([positionMs]).
+ * The play queue as saved for after Android kills the app: its [entries], the [current] one, how far
+ * into it playback was ([positionMs]) and how long it is ([durationMs], null if not known), for the
+ * seek bar until the track is loaded again.
  */
-data class SavedQueue(val entries: List<QueueEntry>, val current: Int, val positionMs: Long) {
+data class SavedQueue(
+    val entries: List<QueueEntry>,
+    val current: Int,
+    val positionMs: Long,
+    val durationMs: Long? = null
+) {
     /**
      * The queue to restore: none when it is empty. A current entry out of range (a damaged save)
      * becomes the nearest one, from its start; a negative position becomes the start.
@@ -12,8 +18,8 @@ data class SavedQueue(val entries: List<QueueEntry>, val current: Int, val posit
     fun restorable(): SavedQueue? {
         if (entries.isEmpty()) return null
         val index = current.coerceIn(entries.indices)
-        val position = if (index == current) positionMs.coerceAtLeast(0) else 0
-        return copy(current = index, positionMs = position)
+        if (index != current) return copy(current = index, positionMs = 0, durationMs = null)
+        return copy(positionMs = positionMs.coerceAtLeast(0))
     }
 }
 

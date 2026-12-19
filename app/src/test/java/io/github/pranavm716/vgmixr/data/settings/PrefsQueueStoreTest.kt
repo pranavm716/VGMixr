@@ -25,7 +25,8 @@ class PrefsQueueStoreTest {
             QueueEntry("gsc-route-30", QueueContext.Playlists, listIndex = 2)
         ),
         current = 2,
-        positionMs = 61_500
+        positionMs = 61_500,
+        durationMs = 184_000
     )
 
     @Test

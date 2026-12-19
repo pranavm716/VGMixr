@@ -104,7 +104,6 @@
     <string name="remix_deleted">Deleted %1$s</string>
     <string name="delete_named">Delete %1$s</string>
     <string name="remixes_empty">No remixes yet. Share a video from YouTube to VGMixr to add it here.</string>
-    <string name="close_now_playing">Close now playing</string>
     <string name="queue">Queue</string>
     <string name="add_to_favorites">Add to Favorites</string>
     <string name="remove_from_favorites">Remove from Favorites</string>
@@ -116,6 +115,13 @@
     <string name="open_on_youtube">Open on YouTube</string>
     <string name="report_wrong_source">Report wrong source</string>
     <string name="report_remove">Remove wrong-source report</string>
+    <string name="length_cap">Length cap</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_adding">Sleep timer (+%1$d min)</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_minutes">%1$d min</string>
+    <string name="timer_minutes_left">%1$d min left</string>
+    <string name="timer_button">Timer. Length cap: %1$s. Sleep timer: %2$s</string>
     <string name="search_hint">Search</string>
     <string name="clear_search">Clear search</string>
     <string name="search_no_results">No tracks match “%1$s”</string>

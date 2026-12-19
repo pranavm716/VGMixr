@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import androidx.core.content.ContextCompat
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
@@ -28,7 +27,6 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,8 +34,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -164,7 +164,7 @@ class MediaControllerPlaybackController @Inject constructor(
         it.playFromHere()
     }
 
-    override fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
+    override fun seekTo(positionMs: Long) = withController { it.seekWithinTrack(positionMs) }
 
     override fun jumpTo(index: Int) = withController { it.apply(it.queue().jumpTo(index)) }
 
@@ -186,11 +186,7 @@ class MediaControllerPlaybackController @Inject constructor(
 
     override val progress: Flow<PlaybackProgress> = flow {
         val controller = controller.await()
-        while (true) {
-            val duration = controller.duration.takeIf { it != C.TIME_UNSET }
-            emit(PlaybackProgress(controller.currentPosition, duration))
-            delay(PROGRESS_INTERVAL_MS)
-        }
+        emitAll(progressTicks(_state.map { it.trackId }, controller::progress))
     }.flowOn(Dispatchers.Main)
 
     private fun withController(block: (MediaController) -> Unit) =
@@ -212,8 +208,6 @@ class MediaControllerPlaybackController @Inject constructor(
         )
     }
 }
-
-private const val PROGRESS_INTERVAL_MS = 250L
 
 private suspend fun ListenableFuture<MediaController>.await(): MediaController =
     suspendCancellableCoroutine { continuation ->

@@ -37,6 +37,14 @@ class SavedQueueTest {
     }
 
     @Test
+    fun `the saved length belongs to the saved track only`() {
+        val saved = SavedQueue(entries, current = 1, positionMs = 42_000, durationMs = 90_000)
+
+        assertEquals(90_000L, saved.restorable()?.durationMs)
+        assertNull(saved.copy(current = 7).restorable()?.durationMs)
+    }
+
+    @Test
     fun `a negative position restores from the start`() {
         assertEquals(
             SavedQueue(entries, current = 1, positionMs = 0),

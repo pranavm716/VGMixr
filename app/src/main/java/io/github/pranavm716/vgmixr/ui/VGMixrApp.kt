@@ -150,9 +150,8 @@ fun VGMixrApp(
     ) -> Unit = { _, _ -> },
     miniPlayerInSheet: @Composable () -> Unit = {},
     nowPlayingHeader: @Composable (
-        onClose: () -> Unit,
         onOpenPlayingFrom: (PlayingFromUi) -> Unit
-    ) -> Unit = { _, _ -> },
+    ) -> Unit = {},
     nowPlaying: @Composable (
         onOpenQueue: () -> Unit,
         onAddToPlaylist: () -> Unit,
@@ -301,7 +300,6 @@ fun VGMixrApp(
             collapsed = miniPlayerInSheet,
             header = {
                 nowPlayingHeader(
-                    { nowPlayingOpen.value = false },
                     { playingFrom ->
                         // Closes the sheet and opens the family (Games tab), playlist
                         // (Playlists tab) or the Remixes tab, replacing any one already open there; it scrolls to the
