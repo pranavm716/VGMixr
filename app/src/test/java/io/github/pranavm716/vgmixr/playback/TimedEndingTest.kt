@@ -116,15 +116,15 @@ class TimedEndingTest {
     }
 
     @Test
-    fun `a long track fades over its last 4 s before the cap, then the next one plays in full`() =
+    fun `a long track fades over its last 7 s before the cap, then the next one plays in full`() =
         playing { player ->
-            pass(176_000)
+            pass(173_000)
             assertEquals(1f, player.volume)
-            pass(2_000)
-            assertEquals(0.5f, player.volume, 0.02f)
+            pass(3_500)
+            assertEquals(0.25f, player.volume, 0.02f)
             assertEquals(emptyList<String>(), player.calls)
 
-            pass(2_000)
+            pass(3_500)
             assertEquals(listOf("next"), player.calls)
             assertEquals(1f, player.volume)
             assertEquals(1, log.size)
@@ -202,9 +202,9 @@ class TimedEndingTest {
         playing { player ->
             cap.set(LengthCap())
             player.sleep.start(1)
-            pass(58_000)
-            assertEquals(0.5f, player.volume, 0.02f)
-            pass(2_000)
+            pass(56_500)
+            assertEquals(0.25f, player.volume, 0.02f)
+            pass(3_500)
             assertEquals(listOf("pause"), player.calls)
             assertEquals(null, player.sleep.timer.value)
             // Still silent: raising it now could be heard as the last audio drains.
