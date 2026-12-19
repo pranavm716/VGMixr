@@ -24,6 +24,12 @@ fun Player.progress() = PlaybackProgress(
     duration.takeIf { it != C.TIME_UNSET } ?: currentMediaItem?.knownDurationMs
 )
 
+/**
+ * Moves within the current track. Names the item, since a track the player hasn't loaded yet counts
+ * as not seekable and a seek without one is dropped.
+ */
+fun Player.seekWithinTrack(positionMs: Long) = seekTo(currentMediaItemIndex, positionMs)
+
 /** The queue to save; one that ended has its last track at the start. */
 fun Player.savedQueue(): SavedQueue {
     val queue = queue()

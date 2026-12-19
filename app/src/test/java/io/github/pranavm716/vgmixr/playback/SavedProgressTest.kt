@@ -8,8 +8,11 @@ import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
 import io.github.pranavm716.vgmixr.domain.model.Source
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
 import io.github.pranavm716.vgmixr.domain.playback.SavedQueue
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -71,6 +74,16 @@ class SavedProgressTest {
 
         assertEquals(PlaybackProgress(42_000, null), player.progress())
         assertEquals(null, player.savedQueue().durationMs)
+    }
+
+    @Test
+    fun `it can be seeked before it loads, when the player takes only seeks to an item`() {
+        val player = player(item, C.TIME_UNSET, Player.STATE_IDLE)
+        every { player.seekTo(any<Int>(), any()) } just Runs
+
+        player.seekWithinTrack(30_000)
+
+        verify { player.seekTo(0, 30_000) }
     }
 
     @Test

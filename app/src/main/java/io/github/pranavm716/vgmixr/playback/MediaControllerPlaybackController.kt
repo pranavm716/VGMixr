@@ -164,7 +164,7 @@ class MediaControllerPlaybackController @Inject constructor(
         it.playFromHere()
     }
 
-    override fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
+    override fun seekTo(positionMs: Long) = withController { it.seekWithinTrack(positionMs) }
 
     override fun jumpTo(index: Int) = withController { it.apply(it.queue().jumpTo(index)) }
 
