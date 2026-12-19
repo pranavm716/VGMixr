@@ -138,27 +138,27 @@ class PlayCounterTest {
     }
 
     @Test
-    fun `leaving a track forward before it counts reports a skip, with how far in`() {
+    fun `a press of next before the track counts reports a skip, with how far in`() {
         counter.onTransition("a", Transition.QUEUE_CHANGED)
         counter.onPlaying(0)
         counter.onPlaying(4_000)
 
-        assertEquals(Skip("a", 4_000), counter.onTransition("b", Transition.SKIP))
+        assertEquals(Skip("a", 4_000), counter.onTransition("b", Transition.NEXT))
     }
 
     @Test
-    fun `tapping another track or list counts as leaving forward`() {
+    fun `tapping another track or list is not a skip`() {
         counter.onTransition("a", Transition.QUEUE_CHANGED)
         counter.onPlaying(2_000)
 
-        assertEquals(Skip("a", 2_000), counter.onTransition("x", Transition.QUEUE_CHANGED))
+        assertNull(counter.onTransition("x", Transition.QUEUE_CHANGED))
     }
 
     @Test
     fun `leaving before the audio started is not a skip`() {
         counter.onTransition("a", Transition.QUEUE_CHANGED)
 
-        assertNull(counter.onTransition("b", Transition.SKIP))
+        assertNull(counter.onTransition("b", Transition.NEXT))
     }
 
     @Test
@@ -166,7 +166,7 @@ class PlayCounterTest {
         counter.onTransition("a", Transition.QUEUE_CHANGED)
         counter.onPlaying(10_000)
 
-        assertNull(counter.onTransition("b", Transition.SKIP))
+        assertNull(counter.onTransition("b", Transition.NEXT))
     }
 
     @Test
@@ -174,7 +174,7 @@ class PlayCounterTest {
         counter.onTransition("a", Transition.QUEUE_CHANGED)
         counter.onPlaying(3_000)
 
-        assertNull(counter.onTransition("z", Transition.SKIP, forward = false))
+        assertNull(counter.onTransition("z", Transition.SKIP))
     }
 
     @Test
@@ -201,5 +201,23 @@ class PlayCounterTest {
         counter.onPlaying(3_000)
 
         assertNull(counter.onTransition(null, Transition.QUEUE_CHANGED))
+    }
+
+    @Test
+    fun `a jump within the queue is not a skip`() {
+        counter.onTransition("a", Transition.QUEUE_CHANGED)
+        counter.onPlaying(2_000)
+
+        assertNull(counter.onTransition("x", Transition.SKIP))
+    }
+
+    @Test
+    fun `a seek made by a press of next is next, other moves stay what they are`() {
+        assertEquals(Transition.NEXT, Transition.SKIP.withNext(true))
+        assertEquals(Transition.SKIP, Transition.SKIP.withNext(false))
+        for (other in listOf(Transition.AUTO, Transition.REPEAT, Transition.QUEUE_CHANGED)) {
+            assertEquals(other, other.withNext(true))
+            assertEquals(other, other.withNext(false))
+        }
     }
 }

@@ -6,6 +6,8 @@ import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogSync
 import io.github.pranavm716.vgmixr.domain.history.Play
 import io.github.pranavm716.vgmixr.domain.history.PlayHistory
+import io.github.pranavm716.vgmixr.domain.history.Skip
+import io.github.pranavm716.vgmixr.domain.history.SkipHistory
 import io.github.pranavm716.vgmixr.domain.offline.OfflineEntry
 import io.github.pranavm716.vgmixr.domain.offline.OfflinePlan
 import io.github.pranavm716.vgmixr.domain.offline.OfflineStore
@@ -174,6 +176,14 @@ class FakePlayHistory(initial: List<Play> = emptyList()) : PlayHistory {
 
     override suspend fun record(trackId: String) {
         plays.value += Play(trackId, Instant.EPOCH)
+    }
+}
+
+class FakeSkipHistory(initial: List<Play> = emptyList()) : SkipHistory {
+    override val skips = MutableStateFlow(initial)
+
+    override suspend fun record(skip: Skip, context: QueueContext?) {
+        skips.value += Play(skip.trackId, Instant.EPOCH)
     }
 }
 

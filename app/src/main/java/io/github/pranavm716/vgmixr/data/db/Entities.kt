@@ -149,7 +149,8 @@ data class PlayHistoryEntity(
 )
 
 /**
- * A track left forward before it counted as a play (see `PlayCounter`), [positionMs] in.
+ * A track left by a press of next before it counted as a play (see `PlayCounter`), [positionMs]
+ * in. Rows before step 15f also hold taps on another track or list.
  * [context] is the `QueueContext.key` it played from; null when unknown.
  */
 @Entity(tableName = "skips", indices = [Index("trackId")])

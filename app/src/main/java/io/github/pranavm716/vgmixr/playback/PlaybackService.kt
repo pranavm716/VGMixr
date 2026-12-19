@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -205,7 +206,10 @@ class PlaybackService : MediaSessionService() {
                 setSmallIcon(R.drawable.ic_notification)
             }
         )
-        val session = MediaSession.Builder(this, player)
+        // The session (the app, the notification, media keys) gets the player through NextPresses,
+        // so a press of next is told apart from the service's own skips (Failover).
+        val nextPresses = NextPresses(player)
+        val session = MediaSession.Builder(this, nextPresses)
             .setCallback(Callback())
             .setSessionActivity(openApp)
             .setMediaButtonPreferences(
@@ -233,7 +237,7 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         }
-        player.addListener(PlayRecording(player))
+        player.addListener(PlayRecording(player, nextPresses))
         player.addListener(Shuffling(player, shuffleSetting, recentPlays))
         player.addListener(
             object : Player.Listener {
@@ -474,26 +478,25 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Writes a play to the history when [PlayCounter] says a visit counts (the position is checked
-     * once a second while the player plays), and a skip when it says one was left early.
+     * once a second while the player plays), and a skip when it says a press of next ([nextPresses])
+     * left one early.
      */
-    private inner class PlayRecording(private val player: Player) : Player.Listener {
+    private inner class PlayRecording(
+        private val player: Player,
+        private val nextPresses: NextPresses
+    ) : Player.Listener {
         private val counter = PlayCounter()
         private var ticker: Job? = null
         private var lastItem: MediaItem? = null
-        private var lastIndex = C.INDEX_UNSET
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) counter.onEnded()?.let(::record)
-            val index = player.currentMediaItemIndex
-            // A seek to an earlier item is previous; a replaced queue (a tap) moves on.
-            val forward = reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK ||
-                lastIndex == C.INDEX_UNSET || index > lastIndex
             val left = lastItem
-            counter.onTransition(mediaItem?.mediaId, reason.toTransition(), forward)
+            val transition = reason.toTransition().withNext(nextPresses.pressing)
+            counter.onTransition(mediaItem?.mediaId, transition)
                 ?.let { recordSkip(it, left?.context) }
             currentPlay.set(counter.counted)
             lastItem = mediaItem
-            lastIndex = index
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -528,6 +531,29 @@ class PlaybackService : MediaSessionService() {
                 playHistory.record(trackId)
                 diagnostics.log("play $trackId")
             }
+        }
+    }
+}
+
+/**
+ * The player as the session sees it: marks a press of next ([pressing]) while it seeks, so the
+ * transition it causes is told apart from the service's own skips, which go to the player itself.
+ * The player reports the transition from within the seek, while the mark is set.
+ */
+private class NextPresses(player: Player) : ForwardingPlayer(player) {
+    var pressing = false
+        private set
+
+    override fun seekToNext() = pressed { super.seekToNext() }
+
+    override fun seekToNextMediaItem() = pressed { super.seekToNextMediaItem() }
+
+    private fun pressed(seek: () -> Unit) {
+        pressing = true
+        try {
+            seek()
+        } finally {
+            pressing = false
         }
     }
 }

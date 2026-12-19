@@ -3,11 +3,13 @@ package io.github.pranavm716.vgmixr.data.history
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pranavm716.vgmixr.data.db.SkipEntity
 import io.github.pranavm716.vgmixr.data.db.inMemoryDatabase
+import io.github.pranavm716.vgmixr.domain.history.Play
 import io.github.pranavm716.vgmixr.domain.history.Skip
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -39,4 +41,15 @@ class RoomSkipHistoryTest {
                 db.userDataDao().skips()
             )
         }
+
+    @Test
+    fun `skips emits the recorded skips with their times, oldest first`() = runTest(dispatcher) {
+        skips.record(Skip("rse-route-101", 4_000), null)
+        skips.record(Skip("rse-route-103", 1_000), QueueContext.Queue)
+
+        assertEquals(
+            listOf(Play("rse-route-101", now), Play("rse-route-103", now)),
+            skips.skips.first()
+        )
+    }
 }

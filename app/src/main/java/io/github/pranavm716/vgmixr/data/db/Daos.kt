@@ -184,6 +184,9 @@ interface UserDataDao {
     @Query("SELECT * FROM skips ORDER BY id")
     suspend fun skips(): List<SkipEntity>
 
+    @Query("SELECT * FROM skips ORDER BY id")
+    fun skipsFlow(): Flow<List<SkipEntity>>
+
     @Query("UPDATE skips SET trackId = :newId WHERE trackId = :oldId")
     suspend fun repointSkips(oldId: String, newId: String)
 }

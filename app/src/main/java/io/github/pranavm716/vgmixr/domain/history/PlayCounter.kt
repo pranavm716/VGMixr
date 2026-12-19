@@ -4,8 +4,8 @@ package io.github.pranavm716.vgmixr.domain.history
  * Decides when a visit to a track counts as a play: once it has played [thresholdMs], or when it
  * ends sooner after its audio started (a short jingle). A visit counts at most once, so a restart
  * or seek within it doesn't count again; a track skipped before its audio started never counts.
- * Leaving a visit forward before it counts is a skip. The playback service feeds it and records
- * what it returns.
+ * Leaving a visit by a press of next before it counts is a skip. The playback service feeds it and
+ * records what it returns.
  */
 class PlayCounter(private val thresholdMs: Long = PLAY_THRESHOLD_MS) {
     /** Why the player moved to an item, as Media3 reports it. */
@@ -13,14 +13,20 @@ class PlayCounter(private val thresholdMs: Long = PLAY_THRESHOLD_MS) {
         /** The previous item ended. */
         AUTO,
 
-        /** A skip or a jump within the queue. */
+        /** A seek to another item: previous, or a jump within the queue. */
         SKIP,
 
         /** The same item again, by repeat. */
         REPEAT,
 
         /** The queue was replaced or edited, which includes failover swapping an item's source. */
-        QUEUE_CHANGED
+        QUEUE_CHANGED,
+
+        /** A press of next (the app, the notification or a media key). */
+        NEXT;
+
+        /** [SKIP] made by a press of next ([pressed]) is [NEXT]; anything else stays as it is. */
+        fun withNext(pressed: Boolean): Transition = if (pressed && this == SKIP) NEXT else this
     }
 
     private var trackId: String? = null
@@ -32,20 +38,18 @@ class PlayCounter(private val thresholdMs: Long = PLAY_THRESHOLD_MS) {
     val counted: String? get() = trackId.takeIf { hasCounted }
 
     /**
-     * The player moved to [trackId]'s item (null: nothing); [forward] is false when it went back
-     * (previous). Returns the track left, as a [Skip], if it was left forward after its audio
-     * started and before it counted: next, or tapping another track or list. Going back, a track
-     * ending or repeating, and playback stopping are not skips.
+     * The player moved to [trackId]'s item (null: nothing). Returns the track left, as a [Skip], if
+     * a press of next left it after its audio started and before it counted. Tapping another track
+     * or list, a jump in the queue, going back, a track ending or repeating, and playback stopping
+     * are not skips.
      */
-    fun onTransition(trackId: String?, reason: Transition, forward: Boolean = true): Skip? {
+    fun onTransition(trackId: String?, reason: Transition): Skip? {
         // Failover replaces the current item with the same track's next source: the same visit.
         if (reason == Transition.QUEUE_CHANGED && trackId != null && trackId == this.trackId) {
             return null
         }
         val left = this.trackId
-        val leftForward = forward && trackId != null &&
-            (reason == Transition.SKIP || reason == Transition.QUEUE_CHANGED)
-        val skip = if (left != null && started && !hasCounted && leftForward) {
+        val skip = if (left != null && started && !hasCounted && reason == Transition.NEXT) {
             Skip(left, positionMs)
         } else {
             null
