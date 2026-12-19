@@ -115,10 +115,11 @@ fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
     }
 }
 
+// A click and a heavy click: SegmentTick, made for this, is too weak on the phone.
 private val TimerPulse.feedback: HapticFeedbackType
     get() = when (this) {
-        TimerPulse.TICK -> HapticFeedbackType.SegmentTick
-        TimerPulse.START -> HapticFeedbackType.GestureThresholdActivate
+        TimerPulse.TICK -> HapticFeedbackType.VirtualKey
+        TimerPulse.START -> HapticFeedbackType.LongPress
     }
 
 private val SleepProgress.minutesLeft: Int get() = ((leftMs + 59_999) / 60_000).toInt()

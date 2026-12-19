@@ -193,11 +193,11 @@ class TimerDragTest {
     }
 
     @Test
-    fun `ticks swell as the bar passes, most right under it`() {
-        assertEquals(1f, tickSwell(at = -30f, bar = -30f))
-        assertEquals(true, tickSwell(-30f, -33f) > tickSwell(-30f, -37f))
-        assertEquals(tickSwell(-30f, -25f), tickSwell(-30f, -35f))
-        assertEquals(0f, tickSwell(at = -30f, bar = -60f))
+    fun `ticks take the accent as the bar passes, most right under it`() {
+        assertEquals(1f, tickGlow(at = -30f, bar = -30f))
+        assertEquals(true, tickGlow(-30f, -33f) > tickGlow(-30f, -37f))
+        assertEquals(tickGlow(-30f, -25f), tickGlow(-30f, -35f))
+        assertEquals(0f, tickGlow(at = -30f, bar = -60f))
     }
 
     @Test

@@ -216,10 +216,10 @@ fun sleepTicks(sleepRuns: Boolean): List<DialTick> {
     return if (sleepRuns) listOf(DialTick(OFF_AT, 12f, TickKind.OFF, null)) + ticks else ticks
 }
 
-/** How far the tick [at] is swollen by the [bar] near it: 1 right under it, 0 out of its reach. */
-fun tickSwell(at: Float, bar: Float): Float {
+/** How much of the accent the tick [at] takes from the [bar] near it: 1 right under it, 0 far off. */
+fun tickGlow(at: Float, bar: Float): Float {
     val distance = abs(at - bar)
-    return if (distance >= SWELL_REACH) 0f else (1 + cos(PI.toFloat() * distance / SWELL_REACH)) / 2
+    return if (distance >= GLOW_REACH) 0f else (1 + cos(PI.toFloat() * distance / GLOW_REACH)) / 2
 }
 
 /**
@@ -282,10 +282,10 @@ private const val TREMBLE = 1f
 // The share of the dial's opening after which its farthest tick starts to grow.
 private const val REVEAL_SPREAD = 0.6f
 
-// How close the bar must be for a tick to swell.
-private const val SWELL_REACH = 14f
+// How close the bar must be for a tick to take its color.
+private const val GLOW_REACH = 14f
 
-/** The longest ticks: the bar, and a tick right under it. */
+/** How long the bar is; the current cap's tick is as long. */
 const val CAP_TICK_MAX = 24f
 const val SLEEP_TICK_MAX = 20f
 

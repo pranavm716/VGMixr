@@ -60,7 +60,7 @@ import kotlin.math.abs
  * The timer button's dial, over the lower part of now playing while the button is dragged or held:
  * ticks along the drag around the button, and a bubble naming what is being set and its value. It
  * only shows; the touch stays with [TimerButton]. An accent bar and the bubble glide with the finger
- * while the value moves in steps, and the ticks swell as the bar passes. It opens with the ticks
+ * while the value moves in steps, and the ticks near the bar take its color. It opens with the ticks
  * growing in from the button outward, each in its place, so the finger's aim never moves; let go,
  * the bar slides onto the picked tick as the dial fades.
  */
@@ -136,7 +136,7 @@ private fun DialContent(
                     drawTick(
                         tick,
                         tickReveal(reveal.value, tick.at, farthest),
-                        tickSwell(tick.at, bar),
+                        tickGlow(tick.at, bar),
                         if (tick.kind == TickKind.OFF) off else tick.label,
                         isCap,
                         center,
@@ -274,13 +274,13 @@ private fun DrawScope.drawScrim(background: Color, top: Float) {
 private data class TickColors(val accent: Color, val strong: Color, val plain: Color)
 
 /**
- * Draws [tick], [grown] so far (0 to 1) and [swollen] by the bar near it (0 to 1), with its [label]
+ * Draws [tick], [grown] so far (0 to 1) and with the [glow] of the bar near it (0 to 1), with its [label]
  * around the button's [center]. See [drawBar] for where it lies.
  */
 private fun DrawScope.drawTick(
     tick: DialTick,
     grown: Float,
-    swollen: Float,
+    glow: Float,
     label: String?,
     isCap: Boolean,
     center: Offset,
@@ -289,15 +289,13 @@ private fun DrawScope.drawTick(
     labelStyle: TextStyle
 ) {
     val isCurrent = tick.kind == TickKind.CURRENT
-    val longest = if (isCap) CAP_TICK_MAX else SLEEP_TICK_MAX
-    val length = (tick.length + (longest - tick.length) * swollen) * grown
-    val color = lerp(if (isCurrent) colors.strong else colors.plain, colors.accent, swollen)
-    drawBar(color, tick.at, length, isCap, center, TICK_WIDTH, grown)
+    val color = lerp(if (isCurrent) colors.strong else colors.plain, colors.accent, glow)
+    drawBar(color, tick.at, tick.length * grown, isCap, center, TICK_WIDTH, grown)
     if (label == null) return
     val text = measurer.measure(label, labelStyle)
     drawText(
         text,
-        color = if (isCurrent) colors.strong else lerp(colors.plain, colors.strong, swollen),
+        color = if (isCurrent) colors.strong else lerp(colors.plain, colors.strong, glow),
         topLeft = if (isCap) {
             Offset(
                 center.x - CAP_LABELS_RIGHT.toPx() - text.size.width,
