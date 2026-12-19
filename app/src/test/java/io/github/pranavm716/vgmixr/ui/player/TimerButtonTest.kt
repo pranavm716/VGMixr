@@ -108,7 +108,7 @@ class TimerButtonTest {
         touch {
             down(center)
             by(0, 8)
-            by(0, 5)
+            by(0, 15)
         }
         compose.onNodeWithText("Length cap").assertExists()
         compose.onNodeWithText("2:30").assertExists()
@@ -138,7 +138,7 @@ class TimerButtonTest {
         touch {
             down(center)
             by(0, 8)
-            by(0, 5)
+            by(0, 15)
         }
         val before = top()
         touch { by(0, 3) }

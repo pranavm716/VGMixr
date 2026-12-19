@@ -11,6 +11,11 @@ class TimerDragTest {
     /** The cap's 12 steps share 140 dp. */
     private val step = 140f / 12
 
+    /** Where a drag up reaches the cap [steps] longer: past the 10 dp that start it. */
+    private fun up(steps: Int) = -(10f + steps * step)
+
+    private fun down(steps: Int) = -up(steps)
+
     private fun drag(sleepRuns: Boolean = false) = TimerDrag(cap, sleepRuns)
 
     /** What letting go [dx], [dy] away does. */
@@ -25,10 +30,19 @@ class TimerDragTest {
 
     @Test
     fun `up makes the cap longer and down shorter, in even steps`() {
-        assertEquals(TimerCommand.SetCap(210), released(0f, -step))
-        assertEquals(TimerCommand.SetCap(240), released(0f, -2 * step))
-        assertEquals(TimerCommand.SetCap(150), released(0f, step))
-        assertEquals(TimerCommand.SetCap(60), released(0f, 4 * step))
+        assertEquals(TimerCommand.SetCap(210), released(0f, up(1)))
+        assertEquals(TimerCommand.SetCap(240), released(0f, up(2)))
+        assertEquals(TimerCommand.SetCap(150), released(0f, down(1)))
+        assertEquals(TimerCommand.SetCap(60), released(0f, down(4)))
+    }
+
+    @Test
+    fun `a drag opens the cap's dial at its current value, and silently`() {
+        for (dy in listOf(-10f, 10f, -15f, 15f)) {
+            val drag = drag()
+            assertEquals(null, drag.moveTo(0f, dy))
+            assertEquals(TimerDial(TimerAxis.CAP, null), drag.dial)
+        }
     }
 
     @Test
@@ -64,7 +78,7 @@ class TimerDragTest {
         val drag = drag()
         drag.moveTo(15f, 0f)
         assertEquals(null, drag.dial)
-        drag.moveTo(15f, -2 * step)
+        drag.moveTo(15f, up(2))
         assertEquals(TimerCommand.SetCap(240), drag.release())
     }
 
@@ -72,7 +86,7 @@ class TimerDragTest {
     fun `the first 10 dp pick the axis, which then stays`() {
         val drag = drag()
         drag.moveTo(-2f, -10f)
-        drag.moveTo(-200f, -2 * step)
+        drag.moveTo(-200f, up(2))
         assertEquals(TimerDial(TimerAxis.CAP, 240), drag.dial)
     }
 
@@ -131,13 +145,13 @@ class TimerDragTest {
     fun `every new value pulses, and a return to the start pulses differently`() {
         val drag = drag()
         assertEquals(null, drag.moveTo(0f, -9f))
-        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -step))
-        assertEquals(null, drag.moveTo(0f, -step - 2))
-        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -2 * step))
-        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -step))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, up(1)))
+        assertEquals(null, drag.moveTo(0f, up(1) - 2))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, up(2)))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, up(1)))
         assertEquals(TimerPulse.START, drag.moveTo(0f, -2f))
         assertEquals(null, drag.moveTo(0f, 0f))
-        assertEquals(TimerPulse.TICK, drag.moveTo(0f, 2 * step))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, down(2)))
     }
 
     @Test
@@ -153,8 +167,8 @@ class TimerDragTest {
     @Test
     fun `past a dial's end nothing pulses`() {
         val drag = drag()
-        drag.moveTo(0f, 50f)
-        assertEquals(null, drag.moveTo(0f, 90f))
+        drag.moveTo(0f, 60f)
+        assertEquals(null, drag.moveTo(0f, 100f))
 
         val longest = TimerDrag(LengthCap(on = true, seconds = 420), sleepRuns = false)
         assertEquals(null, longest.moveTo(0f, -60f))
@@ -164,22 +178,22 @@ class TimerDragTest {
     @Test
     fun `a tremble halfway between two ticks doesn't flip the value`() {
         val drag = drag()
-        // The middle between 3:30 and 4:00 is at 17.5 dp.
-        drag.moveTo(0f, -17f)
-        assertEquals(null, drag.moveTo(0f, -18f))
+        // The middle between 3:30 and 4:00 is at 27.5 dp.
+        drag.moveTo(0f, -27f)
+        assertEquals(null, drag.moveTo(0f, -28f))
         assertEquals(TimerDial(TimerAxis.CAP, 210), drag.dial)
-        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -19f))
-        assertEquals(null, drag.moveTo(0f, -17f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -29f))
+        assertEquals(null, drag.moveTo(0f, -27f))
         assertEquals(TimerDial(TimerAxis.CAP, 240), drag.dial)
     }
 
     @Test
-    fun `the cap's bar follows the finger from the start, up to the dial's ends`() {
+    fun `the cap's bar follows the finger once a drag started, up to the dial's ends`() {
         val drag = drag()
         drag.moveTo(3f, -10f)
-        assertEquals(-10f, drag.at)
+        assertEquals(0f, drag.at)
         drag.moveTo(3f, -23f)
-        assertEquals(-23f, drag.at)
+        assertEquals(-13f, drag.at)
         drag.moveTo(3f, 400f)
         assertEquals(4 * step, drag.at, 0.01f)
         drag.moveTo(3f, -400f)
@@ -230,7 +244,7 @@ class TimerDragTest {
 
     @Test
     fun `let go, the bar rests on the picked tick, or the start`() {
-        assertEquals(-step, drag().apply { moveTo(0f, -14f) }.restAt, 0.01f)
+        assertEquals(-step, drag().apply { moveTo(0f, -24f) }.restAt, 0.01f)
         assertEquals(0f, drag().apply { moveTo(-11f, 0f) }.restAt)
         assertEquals(-45.8f, drag().apply { moveTo(-50f, 0f) }.restAt, 0.1f)
         assertEquals(24f, drag(sleepRuns = true).apply { moveTo(11f, 0f) }.restAt)

@@ -1,5 +1,6 @@
 package io.github.pranavm716.vgmixr.ui.player
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -399,6 +400,9 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
     // Where the length cap ends this track; while the cap is dragged, where the new one would.
     val picked = timer.dial?.takeIf { it.axis == TimerAxis.CAP }?.picked
     val mark = cap.copy(seconds = picked ?: cap.seconds).markAt(duration)
+    // Glides from one length to the next, but another track's mark is there at once.
+    val markAt = remember(duration, mark == null) { Animatable(mark ?: 0f) }
+    LaunchedEffect(markAt, mark) { mark?.let { markAt.animateTo(it, tween(MARK_GLIDE_MS)) } }
     val markColor = LocalContentColor.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TimeText(formatTime(if (duration != null) (fraction * duration).toLong() else 0))
@@ -434,7 +438,7 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
                     sliderState = sliderState,
                     modifier = Modifier.height(3.dp).drawWithContent {
                         drawContent()
-                        if (mark != null) drawCapMark(mark, markColor)
+                        if (mark != null) drawCapMark(markAt.value, markColor)
                     },
                     colors = SliderDefaults.colors(
                         activeTrackColor = accent,
@@ -576,6 +580,9 @@ const val SEEK_DOT = "seekDot"
 private val DOT = 10.dp
 private val DOT_DRAGGED = 16.dp
 private const val DOT_GROW_MS = 100
+
+// How long the length cap's mark takes to its next place.
+private const val MARK_GLIDE_MS = 120
 
 // The player reports its position every 250 ms; a seek that hasn't shown after this never will.
 private const val SEEK_WAIT_MS = 1_000L
