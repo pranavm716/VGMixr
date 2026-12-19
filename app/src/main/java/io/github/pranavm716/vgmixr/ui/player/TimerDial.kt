@@ -76,8 +76,19 @@ fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
                 val center = state.center - origin
                 drawScrim(background, center.y - SCRIM_TOP.toPx())
                 ticks.forEach { tick ->
-                    val label = if (tick.kind == TickKind.OFF) off else tick.label
-                    drawTick(tick, label, isCap, center, colors, measurer, labelStyle)
+                    val isOff = tick.kind == TickKind.OFF
+                    // Off lights up too while letting go would cancel the timer.
+                    val lit =
+                        if (isOff && dial.picked == 0) tick.copy(kind = TickKind.PICKED) else tick
+                    drawTick(
+                        lit,
+                        if (isOff) off else tick.label,
+                        isCap,
+                        center,
+                        colors,
+                        measurer,
+                        labelStyle
+                    )
                 }
             }
     ) {
