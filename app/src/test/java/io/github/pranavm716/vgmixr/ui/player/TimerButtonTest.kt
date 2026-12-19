@@ -8,6 +8,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -119,6 +120,23 @@ class TimerButtonTest {
     }
 
     @Test
+    fun `the bubble follows the finger between two lengths`() {
+        // Unmerged: the sheet merges its texts into one node, which never moves.
+        fun top() = compose.onNodeWithText("2:30", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().top.value
+
+        touch {
+            down(center)
+            by(0, 15)
+            by(0, 5)
+        }
+        val before = top()
+        touch { by(0, 3) }
+        assertEquals(3f, top() - before, 0.6f)
+        touch { up() }
+    }
+
+    @Test
     fun `dragging left sets the sleep timer, then extends it`() {
         touch {
             down(center)
@@ -159,7 +177,7 @@ class TimerButtonTest {
     }
 
     @Test
-    fun `coming back to the start vibrates once and changes nothing`() {
+    fun `each new value vibrates, and coming back to the start differently, changing nothing`() {
         touch {
             down(center)
             by(0, -40)
@@ -167,7 +185,10 @@ class TimerButtonTest {
             by(0, 1)
             up()
         }
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics)
+        assertEquals(
+            listOf(HapticFeedbackType.SegmentTick, HapticFeedbackType.GestureThresholdActivate),
+            haptics
+        )
         assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)
     }
 

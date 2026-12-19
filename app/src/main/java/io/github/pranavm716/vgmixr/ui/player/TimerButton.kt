@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,14 +51,20 @@ class TimerButtonState {
     /** The dial shown while the button is dragged or held, else null. */
     var dial by mutableStateOf<TimerDial?>(null)
 
+    /** Where that dial's bar is, in dp from [center] along its axis; after the dial, its last place. */
+    var at by mutableFloatStateOf(0f)
+
+    /** Where the bar of a dial let go comes to rest. */
+    var restAt = 0f
+
     /** The button's center in the window's root, which the dial is drawn around. */
     var center by mutableStateOf(Offset.Zero)
 }
 
 /**
  * The timer button, at the far right of the controls: a tap turns the length cap on or off, a drag
- * up or down changes its length only, and a drag left or right sets, extends or cancels the sleep timer (see
- * [TimerDrag]). Holding it still opens the dial ([TimerDialOverlay]) at its current value.
+ * up or down changes its length only, and a drag left or right sets, extends or cancels the sleep
+ * timer (see [TimerDrag]). Each new value vibrates. Holding it still opens the dial ([TimerDialOverlay]) at its current value.
  */
 @Composable
 fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
@@ -90,14 +97,12 @@ fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
                     val down = awaitFirstDown()
                     val drag = TimerDrag(viewModel.cap.value, viewModel.sleep.value != null)
                     try {
-                        val letGo = follow(down, drag) { returned ->
+                        val letGo = follow(down, drag) { pulse ->
+                            state.at = drag.at
                             state.dial = drag.dial
-                            if (returned) {
-                                haptics.performHapticFeedback(
-                                    HapticFeedbackType.GestureThresholdActivate
-                                )
-                            }
+                            pulse?.let { haptics.performHapticFeedback(it.feedback) }
                         }
+                        state.restAt = if (letGo) drag.restAt else 0f
                         if (letGo) drag.release()?.let(viewModel::onTimer)
                     } finally {
                         state.dial = null
@@ -110,17 +115,23 @@ fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
     }
 }
 
+private val TimerPulse.feedback: HapticFeedbackType
+    get() = when (this) {
+        TimerPulse.TICK -> HapticFeedbackType.SegmentTick
+        TimerPulse.START -> HapticFeedbackType.GestureThresholdActivate
+    }
+
 private val SleepProgress.minutesLeft: Int get() = ((leftMs + 59_999) / 60_000).toInt()
 
 /**
- * Feeds [drag] one touch, from the finger landing ([down]), calling [onMove] after each step with whether it
- * came back to its start. Returns true when the finger lets go, false when the touch is taken away
+ * Feeds [drag] one touch, from the finger landing ([down]), calling [onMove] after each step with the
+ * vibration it calls for. Returns true when the finger lets go, false when the touch is taken away
  * (a system gesture). Every move is consumed, so the sheet under the button never drags along.
  */
 private suspend fun AwaitPointerEventScope.follow(
     down: PointerInputChange,
     drag: TimerDrag,
-    onMove: (returned: Boolean) -> Unit
+    onMove: (TimerPulse?) -> Unit
 ): Boolean {
     down.consume()
     var now = down.uptimeMillis
@@ -131,7 +142,7 @@ private suspend fun AwaitPointerEventScope.follow(
         } else {
             if (drag.canHold) {
                 drag.hold()
-                onMove(false)
+                onMove(null)
             }
             awaitChange(down.id)
         }

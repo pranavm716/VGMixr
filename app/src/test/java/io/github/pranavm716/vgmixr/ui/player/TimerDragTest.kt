@@ -104,42 +104,100 @@ class TimerDragTest {
     }
 
     @Test
-    fun `only a return to the start pulses, each time`() {
+    fun `every new value pulses, and a return to the start pulses differently`() {
         val drag = drag()
-        assertEquals(false, drag.moveTo(0f, -11f))
-        assertEquals(false, drag.moveTo(0f, -20f))
-        assertEquals(false, drag.moveTo(0f, -40f))
-        assertEquals(true, drag.moveTo(0f, -5f))
-        assertEquals(false, drag.moveTo(0f, 0f))
-        assertEquals(false, drag.moveTo(0f, 25f))
-        assertEquals(true, drag.moveTo(0f, 3f))
+        assertEquals(null, drag.moveTo(0f, -11f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -20f))
+        assertEquals(null, drag.moveTo(0f, -22f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -30f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -20f))
+        assertEquals(TimerPulse.START, drag.moveTo(0f, -5f))
+        assertEquals(null, drag.moveTo(0f, 0f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, 25f))
     }
 
     @Test
-    fun `it pulses sideways too, from either side`() {
+    fun `it pulses sideways too, on every minute and on Off`() {
         val drag = drag(sleepRuns = true)
-        drag.moveTo(-60f, 0f)
-        assertEquals(true, drag.moveTo(-5f, 0f))
-        drag.moveTo(15f, 0f)
-        assertEquals(true, drag.moveTo(0f, 0f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(-24f, 0f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(-31.6f, 0f))
+        assertEquals(TimerPulse.START, drag.moveTo(-5f, 0f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(15f, 0f))
+        assertEquals(TimerPulse.START, drag.moveTo(0f, 0f))
+    }
+
+    @Test
+    fun `past a dial's end nothing pulses`() {
+        val drag = drag()
+        drag.moveTo(0f, 50f)
+        assertEquals(null, drag.moveTo(0f, 90f))
+
+        val longest = TimerDrag(LengthCap(on = true, seconds = 420), sleepRuns = false)
+        assertEquals(null, longest.moveTo(0f, -60f))
+        assertEquals(null, longest.release())
+    }
+
+    @Test
+    fun `a tremble halfway between two ticks doesn't flip the value`() {
+        val drag = drag()
+        drag.moveTo(0f, -24.5f)
+        assertEquals(null, drag.moveTo(0f, -25.5f))
+        assertEquals(TimerDial(TimerAxis.CAP, 210), drag.dial)
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -26.5f))
+        assertEquals(null, drag.moveTo(0f, -24.5f))
+        assertEquals(TimerDial(TimerAxis.CAP, 240), drag.dial)
+    }
+
+    @Test
+    fun `the bar follows the finger between the ticks, up to the dial's ends`() {
+        val drag = drag()
+        drag.moveTo(3f, -23f)
+        assertEquals(-23f, drag.at)
+        drag.moveTo(3f, 400f)
+        assertEquals(50f, drag.at)
+        drag.moveTo(3f, -400f)
+        assertEquals(-90f, drag.at)
+
+        val extending = drag(sleepRuns = true)
+        extending.moveTo(-400f, 0f)
+        assertEquals(-244f, extending.at, 0.01f)
+        extending.moveTo(100f, 0f)
+        assertEquals(16f, extending.at)
+    }
+
+    @Test
+    fun `a held dial's bar follows before the direction is picked`() {
+        val drag = drag().apply { hold() }
+        drag.moveTo(0f, -6f)
+        assertEquals(-6f, drag.at)
+        assertEquals(TimerDial(TimerAxis.CAP, null), drag.dial)
+    }
+
+    @Test
+    fun `let go, the bar rests on the picked tick, or the start`() {
+        assertEquals(-20f, drag().apply { moveTo(0f, -23f) }.restAt)
+        assertEquals(0f, drag().apply { moveTo(0f, -11f) }.restAt)
+        assertEquals(-44f, drag().apply { moveTo(-50f, 0f) }.restAt)
+        assertEquals(16f, drag(sleepRuns = true).apply { moveTo(11f, 0f) }.restAt)
     }
 
     @Test
     fun `the cap's ticks sit where the drag picks them, with a gap around the current one`() {
-        val ticks = capTicks(cap, picked = 240)
+        val ticks = capTicks(cap)
         assertEquals(LengthCap.LENGTHS.size, ticks.size)
         assertEquals(DialTick(0f, 24f, TickKind.CURRENT, "3:00"), ticks.single { it.at == 0f })
-        // 3:30 is 20 dp up, unlabelled; 4:00 is picked.
+        // 3:30 is 20 dp up, unlabelled.
         assertEquals(DialTick(-20f, 8f, TickKind.PLAIN, null), ticks.single { it.at == -20f })
-        assertEquals(DialTick(-30f, 24f, TickKind.PICKED, "4:00"), ticks.single { it.at == -30f })
+        assertEquals(DialTick(-30f, 14f, TickKind.PLAIN, "4:00"), ticks.single { it.at == -30f })
         assertEquals(DialTick(50f, 14f, TickKind.PLAIN, "1:00"), ticks.last { it.at == 50f })
     }
 
     @Test
-    fun `while the finger is on the current cap, its tick is the picked one`() {
-        val ticks = capTicks(cap, picked = null)
-        assertEquals(DialTick(0f, 24f, TickKind.PICKED, "3:00"), ticks.single { it.at == 0f })
-        assertEquals(1, ticks.count { it.kind != TickKind.PLAIN })
+    fun `ticks swell as the bar passes, most right under it`() {
+        assertEquals(1f, tickSwell(at = -30f, bar = -30f))
+        assertEquals(true, tickSwell(-30f, -33f) > tickSwell(-30f, -37f))
+        assertEquals(tickSwell(-30f, -25f), tickSwell(-30f, -35f))
+        assertEquals(0f, tickSwell(at = -30f, bar = -60f))
     }
 
     @Test
@@ -155,13 +213,13 @@ class TimerDragTest {
 
     @Test
     fun `the sleep ticks run left from 24 to 244 dp, with Off on the right while a timer runs`() {
-        val setting = sleepTicks(sleepRuns = false, picked = 30)
+        val setting = sleepTicks(sleepRuns = false)
         assertEquals(12, setting.size)
         assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "5"), setting.first())
-        assertEquals(DialTick(-124f, 20f, TickKind.PICKED, "30"), setting[5])
+        assertEquals(DialTick(-124f, 12f, TickKind.PLAIN, "30"), setting[5])
         assertEquals(DialTick(-244f, 12f, TickKind.PLAIN, "60"), setting.last())
 
-        val extending = sleepTicks(sleepRuns = true, picked = null)
+        val extending = sleepTicks(sleepRuns = true)
         assertEquals(31, extending.size)
         assertEquals(DialTick(16f, 12f, TickKind.OFF, null), extending.first())
         assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "+1"), extending[1])
