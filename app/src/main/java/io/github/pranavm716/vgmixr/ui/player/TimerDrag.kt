@@ -140,7 +140,7 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
         TimerAxis.SLEEP -> when (picked) {
             null -> 0f
             0 -> OFF_AT
-            else -> dx.coerceIn(-SLEEP_LAST, -SLEEP_FIRST)
+            else -> dx.coerceIn(-sleepScale(sleepRuns).last, -SLEEP_FIRST)
         }
     }
 
@@ -268,17 +268,21 @@ private fun sleepAt(sleepRuns: Boolean, minutes: Int): Float {
     return -(SLEEP_FIRST + (minutes / scale.minutes - 1) * scale.spacing)
 }
 
-/** [count] steps of [minutes], [spacing] dp apart; the [labelled] minutes show their number. */
+/** [count] steps of [minutes], ending [last] dp out; the [labelled] minutes show their number. */
 private data class SleepScale(
     val minutes: Int,
     val count: Int,
-    val spacing: Float,
+    val last: Float,
     val labelled: Set<Int>
-)
+) {
+    val spacing = (last - SLEEP_FIRST) / (count - 1)
+}
 
-// Both start and end at the same distances, 24 and 244 dp.
-private val SetScale = SleepScale(5, 12, 20f, setOf(5, 15, 30, 45, 60))
-private val ExtendScale = SleepScale(1, 30, 220f / 29, setOf(1, 5, 10, 15, 20, 25, 30))
+// Both end as far left of the screen's middle as their right end, 5 min or Off, is right of it.
+private val SetScale =
+    SleepScale(5, 12, 2 * TIMER_FROM_MIDDLE - SLEEP_FIRST, setOf(5, 15, 30, 45, 60))
+private val ExtendScale =
+    SleepScale(1, 30, 2 * TIMER_FROM_MIDDLE + OFF_AT, setOf(1, 5, 10, 15, 20, 25, 30))
 
 private fun sleepScale(sleepRuns: Boolean) = if (sleepRuns) ExtendScale else SetScale
 
@@ -296,6 +300,9 @@ private const val REVEAL_SPREAD = 0.6f
 // How close the bar must be for a tick to take its color.
 private const val GLOW_REACH = 14f
 
+/** How far right of the screen's middle the timer button's center is. */
+const val TIMER_FROM_MIDDLE = 144f
+
 /** How long the bar is; the current cap's tick is as long. */
 const val CAP_TICK_MAX = 24f
 const val SLEEP_TICK_MAX = 20f
@@ -303,5 +310,4 @@ const val SLEEP_TICK_MAX = 20f
 // The whole dial is 140 dp, whatever the current cap.
 private val CAP_STEP = 140f / (LengthCap.LENGTHS.size - 1)
 private const val SLEEP_FIRST = 24f
-private const val SLEEP_LAST = 244f
 private const val OFF_AT = 16f

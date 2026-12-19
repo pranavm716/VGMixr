@@ -38,18 +38,18 @@ class TimerDragTest {
     }
 
     @Test
-    fun `left sets the sleep timer, 5 min at 24 dp to 60 min at 244 dp`() {
+    fun `left sets the sleep timer, 5 min at 24 dp to 60 min at 264 dp`() {
         assertEquals(TimerCommand.StartSleep(5), released(-24f, 0f))
-        assertEquals(TimerCommand.StartSleep(10), released(-44f, 0f))
-        assertEquals(TimerCommand.StartSleep(60), released(-244f, 0f))
+        assertEquals(TimerCommand.StartSleep(10), released(-45.8f, 0f))
+        assertEquals(TimerCommand.StartSleep(60), released(-264f, 0f))
         assertEquals(TimerCommand.StartSleep(60), released(-320f, 0f))
     }
 
     @Test
-    fun `left adds 1 to 30 min to a running timer, over the same distance`() {
+    fun `left adds 1 to 30 min to a running timer, 1 at 24 dp to 30 at 304 dp`() {
         assertEquals(TimerCommand.ExtendSleep(1), released(-24f, 0f, sleepRuns = true))
-        assertEquals(TimerCommand.ExtendSleep(2), released(-31.6f, 0f, sleepRuns = true))
-        assertEquals(TimerCommand.ExtendSleep(30), released(-244f, 0f, sleepRuns = true))
+        assertEquals(TimerCommand.ExtendSleep(2), released(-33.7f, 0f, sleepRuns = true))
+        assertEquals(TimerCommand.ExtendSleep(30), released(-304f, 0f, sleepRuns = true))
         assertEquals(TimerCommand.ExtendSleep(30), released(-320f, 0f, sleepRuns = true))
     }
 
@@ -144,7 +144,7 @@ class TimerDragTest {
     fun `it pulses sideways too, on every minute and on Off`() {
         val drag = drag(sleepRuns = true)
         assertEquals(TimerPulse.TICK, drag.moveTo(-24f, 0f))
-        assertEquals(TimerPulse.TICK, drag.moveTo(-31.6f, 0f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(-33.7f, 0f))
         assertEquals(TimerPulse.START, drag.moveTo(-5f, 0f))
         assertEquals(TimerPulse.TICK, drag.moveTo(15f, 0f))
         assertEquals(TimerPulse.START, drag.moveTo(0f, 0f))
@@ -200,7 +200,7 @@ class TimerDragTest {
             assertEquals(-24f, barAt(-23f))
             assertEquals(-25f, barAt(-25f))
             assertEquals(-57f, barAt(-57f))
-            assertEquals(-244f, barAt(-400f))
+            assertEquals(if (sleepRuns) -304f else -264f, barAt(-400f))
             // Back the same way.
             assertEquals(-24f, barAt(-13f))
             assertEquals(0f, barAt(-8f))
@@ -232,7 +232,7 @@ class TimerDragTest {
     fun `let go, the bar rests on the picked tick, or the start`() {
         assertEquals(-step, drag().apply { moveTo(0f, -14f) }.restAt, 0.01f)
         assertEquals(0f, drag().apply { moveTo(-11f, 0f) }.restAt)
-        assertEquals(-44f, drag().apply { moveTo(-50f, 0f) }.restAt)
+        assertEquals(-45.8f, drag().apply { moveTo(-50f, 0f) }.restAt, 0.1f)
         assertEquals(16f, drag(sleepRuns = true).apply { moveTo(11f, 0f) }.restAt)
     }
 
@@ -271,12 +271,12 @@ class TimerDragTest {
     }
 
     @Test
-    fun `the sleep ticks run left from 24 to 244 dp, with Off on the right while a timer runs`() {
+    fun `the sleep ticks run left from 24 dp, with Off on the right while a timer runs`() {
         val setting = sleepTicks(sleepRuns = false)
         assertEquals(12, setting.size)
         assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "5"), setting.first())
-        assertEquals(DialTick(-124f, 12f, TickKind.PLAIN, "30"), setting[5])
-        assertEquals(DialTick(-244f, 12f, TickKind.PLAIN, "60"), setting.last())
+        assertEquals("30", setting[5].label)
+        assertEquals(DialTick(-264f, 12f, TickKind.PLAIN, "60"), setting.last())
 
         val extending = sleepTicks(sleepRuns = true)
         assertEquals(31, extending.size)
@@ -284,7 +284,15 @@ class TimerDragTest {
         assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "+1"), extending[1])
         assertEquals(null, extending[2].label)
         assertEquals("+30", extending.last().label)
-        assertEquals(-244f, extending.last().at, 0.01f)
+        assertEquals(-304f, extending.last().at, 0.01f)
+    }
+
+    @Test
+    fun `the sleep dials are centered on the screen, whose middle is 144 dp left of the button`() {
+        for (sleepRuns in listOf(false, true)) {
+            val ats = sleepTicks(sleepRuns).map { it.at }
+            assertEquals(-144f, (ats.min() + ats.max()) / 2, 0.01f)
+        }
     }
 
     @Test

@@ -554,7 +554,7 @@ private fun ControlSlot(offset: Dp, content: @Composable () -> Unit) {
 // repeat 144dp. Material Symbols' glyphs have other proportions than Spotify's, so each icon is
 // sized for its glyph to cover the same area as Spotify's (glyph sizes in dp).
 private val SKIP_OFFSET = 76.dp
-private val OUTER_OFFSET = 144.dp
+private val OUTER_OFFSET = TIMER_FROM_MIDDLE.dp
 
 private val SHUFFLE_ICON = 31.5.dp
 
