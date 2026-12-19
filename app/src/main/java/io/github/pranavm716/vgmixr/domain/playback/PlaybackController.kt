@@ -1,5 +1,6 @@
 package io.github.pranavm716.vgmixr.domain.playback
 
+import io.github.pranavm716.vgmixr.domain.model.Source
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -97,6 +98,8 @@ data class PlaybackProgress(val positionMs: Long, val durationMs: Long?)
 data class PlaybackState(
     val queue: PlayQueue = PlayQueue.EMPTY,
     val trackId: String? = null,
+    /** The stream the current track plays from; null when it has none to play. */
+    val stream: Source.Stream? = null,
     val isPlaying: Boolean = false,
     val isLoading: Boolean = false,
     val stoppedBy: ResolveFailure? = null,

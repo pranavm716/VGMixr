@@ -135,4 +135,21 @@ class TrackMediaItemTest {
 
         assertEquals(art, item.mediaMetadata.artworkUri)
     }
+
+    @Test
+    fun `the app's side of the session knows the stream an item plays`() {
+        val both = track(listOf(slice, whole))
+        listOf(0 to slice, 1 to whole).forEach { (index, stream) ->
+            val item = trackMediaItem(both, "Scarlet / Violet", sourceIndex = index)
+            val crossed = MediaItem.fromBundle(item.toBundle())
+
+            assertEquals(stream, crossed.stream)
+        }
+    }
+
+    @Test
+    fun `an item with no source, or not built yet, plays no stream`() {
+        assertEquals(null, trackMediaItem(track(emptyList()), "Scarlet / Violet").stream)
+        assertEquals(null, queueRequest(QueueEntry("rse-a", QueueContext.Queue)).stream)
+    }
 }

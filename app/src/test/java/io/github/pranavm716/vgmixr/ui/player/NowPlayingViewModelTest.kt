@@ -5,6 +5,7 @@ import io.github.pranavm716.vgmixr.data.catalog.TestCatalog.game
 import io.github.pranavm716.vgmixr.domain.catalog.Catalog
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
 import io.github.pranavm716.vgmixr.domain.catalog.Family
+import io.github.pranavm716.vgmixr.domain.model.Source
 import io.github.pranavm716.vgmixr.domain.playback.PlayQueue
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackState
@@ -491,5 +492,51 @@ class NowPlayingViewModelTest {
         NowPlayingViewModel(FakeCatalogRepository(catalog), playback, playlists, reports = reports)
             .onReport()
         assertEquals(emptyList<Pair<String, Long>>(), reports.toggles)
+    }
+
+    private val first = Source.Stream("AAAAAAAAAAA", 0, null)
+    private val second = Source.Stream("BBBBBBBBBBB", 60_000, 90_000)
+
+    /** The YouTube link shown while [stream] plays for a track with [sources]. */
+    private suspend fun youtubeUrl(sources: List<Source>, stream: Source.Stream?): String? {
+        val track = CatalogTrack("rse-a", "rse", listOf(ruby), "Route 101", 0, sources)
+        playback.state.value = playing(QueueContext.Family("rse")).copy(stream = stream)
+        val viewModel = NowPlayingViewModel(
+            FakeCatalogRepository(catalog.copy(tracks = listOf(track))),
+            playback,
+            playlists
+        )
+        var url: String? = null
+        viewModel.uiState.test { url = (awaitItem() as NowPlayingUiState.Visible).youtubeUrl }
+        return url
+    }
+
+    @Test
+    fun `YouTube opens the upload that plays, not the track's first one`() = runTest {
+        assertEquals(
+            "https://www.youtube.com/watch?v=BBBBBBBBBBB&t=60s",
+            youtubeUrl(listOf(first, second), stream = second)
+        )
+    }
+
+    @Test
+    fun `YouTube opens the playing video also once the catalog has another`() = runTest {
+        assertEquals(
+            "https://www.youtube.com/watch?v=BBBBBBBBBBB&t=60s",
+            youtubeUrl(listOf(first), stream = second)
+        )
+    }
+
+    @Test
+    fun `with no stream playing, YouTube opens the track's first video`() = runTest {
+        assertEquals(
+            "https://www.youtube.com/watch?v=AAAAAAAAAAA",
+            youtubeUrl(listOf(Source.Local("a.flac", null), first, second), stream = null)
+        )
+    }
+
+    @Test
+    fun `a track without a video has no YouTube link`() = runTest {
+        assertEquals(null, youtubeUrl(listOf(Source.Local("a.flac", null)), stream = null))
     }
 }
