@@ -57,7 +57,13 @@ interface LengthCapSetting {
 }
 
 /** How long the fade before a capped track's end, or the sleep timer's, takes. */
-const val FADE_MS = 4_000L
+const val FADE_MS = 7_000L
 
-/** The player's volume with [msLeft] to play: full until the fade, then evenly down to silent. */
-fun fadeVolume(msLeft: Long): Float = (msLeft.toFloat() / FADE_MS).coerceIn(0f, 1f)
+/**
+ * The player's volume with [msLeft] to play: full until the fade, then down to silent. Squared, as
+ * an even fade sounds loud for most of its length and then drops off.
+ */
+fun fadeVolume(msLeft: Long): Float {
+    val left = (msLeft.toFloat() / FADE_MS).coerceIn(0f, 1f)
+    return left * left
+}
