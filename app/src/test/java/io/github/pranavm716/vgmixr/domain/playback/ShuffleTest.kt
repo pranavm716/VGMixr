@@ -28,14 +28,15 @@ class ShuffleTest {
     )
 
     @Test
-    fun `turning shuffle on shuffles only next from, leaving the queue and what played`() {
+    fun `turning shuffle on shuffles the whole list but the current track, after the queue`() {
         val after = inOrder.applying(inOrder.shuffle(Random(SEED)))
 
         assertEquals(listOf("a", "b", "q1", "q2"), after.ids().take(4))
         assertEquals("b", after.currentId())
         assertEquals(queued("q1", "q2"), after.upNext)
-        val expected = listOf("c", "d", "e", "f").shuffled(Random(SEED))
-        assertNotEquals(listOf("c", "d", "e", "f"), expected)
+        // a, before the tapped track, comes too.
+        val expected = listOf("a", "c", "d", "e", "f").shuffled(Random(SEED))
+        assertNotEquals(listOf("a", "c", "d", "e", "f"), expected)
         assertEquals(expected, after.nextFromContext.map { it.trackId })
     }
 
@@ -57,7 +58,42 @@ class ShuffleTest {
     }
 
     @Test
-    fun `turning shuffle off plays the rest of the list in order, played tracks again`() {
+    fun `turning shuffle on at the list's last track brings back the tracks before it`() {
+        val queue = PlayQueue(listOf(at("a", 0), at("b", 1), at("c", 2)), current = 2)
+
+        val after = queue.applying(queue.shuffle(Random(SEED)))
+
+        assertEquals(listOf("a", "b", "c"), after.ids().take(3))
+        assertEquals("c", after.currentId())
+        assertEquals(setOf("a", "b"), after.nextFromContext.map { it.trackId }.toSet())
+        assertEquals(5, after.entries.size)
+    }
+
+    @Test
+    fun `shuffle off and on again loses no track, however often`() {
+        val ids = many.toSet()
+        repeat(30) { seed ->
+            val random = Random(seed)
+            var queue = PlayQueue.EMPTY.applying(
+                listOf(PlayQueue.EMPTY.playFrom(many, rse, 5, shuffle = true, random))
+            )
+            repeat(8) {
+                queue = queue.applying(listOf(QueueEdit.Seek(queue.current + random.nextInt(3))))
+                val playing = queue.currentId()
+                queue = queue.applying(queue.unshuffle())
+                assertEquals(many, queue.ids())
+                assertEquals(playing, queue.currentId())
+
+                queue = queue.applying(queue.shuffle(random))
+                assertEquals(playing, queue.currentId())
+                assertEquals(ids - playing, queue.nextFromContext.map { it.trackId }.toSet())
+                assertEquals(many.size - 1, queue.nextFromContext.size)
+            }
+        }
+    }
+
+    @Test
+    fun `turning shuffle off plays the rest of the list in order, with the start behind`() {
         // a and d played while shuffled; b plays now.
         val queue = PlayQueue(
             listOf(at("a", 0), at("d", 3), at("b", 1), at("f", 5), at("c", 2), at("e", 4)),
@@ -66,9 +102,35 @@ class ShuffleTest {
 
         val after = queue.applying(queue.unshuffle())
 
-        assertEquals(listOf("a", "d", "b", "c", "d", "e", "f"), after.ids())
-        assertEquals(2, after.current)
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), after.ids())
+        assertEquals(1, after.current)
         assertEquals(listOf(2, 3, 4, 5), after.nextFromContext.map { it.listIndex })
+    }
+
+    @Test
+    fun `turning shuffle off puts tracks still to come behind when the list has them earlier`() {
+        val queue = PlayQueue(
+            listOf(at("f", 5), at("c", 2), at("d", 3), at("a", 0), at("e", 4), at("b", 1)),
+            current = 1
+        )
+
+        val after = queue.applying(queue.unshuffle())
+
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), after.ids())
+        assertEquals("c", after.currentId())
+    }
+
+    @Test
+    fun `queued tracks that played go behind the list when shuffle goes off`() {
+        val queue = PlayQueue(
+            listOf(at("d", 3)) + queued("q1") + listOf(at("b", 1), at("c", 2), at("a", 0)),
+            current = 2
+        )
+
+        val after = queue.applying(queue.unshuffle())
+
+        assertEquals(listOf("q1", "a", "b", "c", "d"), after.ids())
+        assertEquals("b", after.currentId())
     }
 
     @Test
@@ -93,7 +155,7 @@ class ShuffleTest {
 
         val after = queue.applying(queue.unshuffle())
 
-        assertEquals(listOf("a", "d", "q1", "q2", "e", "f"), after.ids())
+        assertEquals(listOf("a", "b", "c", "d", "q1", "q2", "e", "f"), after.ids())
         assertEquals("q1", after.currentId())
         assertEquals(queued("q2"), after.upNext)
     }
@@ -108,7 +170,55 @@ class ShuffleTest {
 
         val after = queue.applying(queue.unshuffle())
 
-        assertEquals(listOf("a", "d", "b", "c", "d", "f"), after.ids())
+        assertEquals(listOf("a", "b", "c", "d", "f"), after.ids())
+    }
+
+    // a..f in order with c playing, then shuffled: a and b wait behind and are in "Next from" too.
+    private val reshuffled = PlayQueue(
+        listOf("a", "b", "c", "d", "e", "f").mapIndexed { i, id -> at(id, i) },
+        current = 2
+    ).let { it.applying(it.shuffle(Random(SEED))) }
+
+    private fun PlayQueue.upcoming(id: String) =
+        (current + 1 until entries.size).single { entries[it].trackId == id }
+
+    /** The track ids after each of a few flips of shuffle, off first. */
+    private fun PlayQueue.flipped(): List<List<String>> {
+        val off = applying(unshuffle())
+        val on = off.applying(off.shuffle(Random(SEED)))
+        return listOf(off.ids(), on.ids(), on.applying(on.unshuffle()).ids())
+    }
+
+    @Test
+    fun `a track removed from next from stays gone, though it was behind too`() {
+        val after = reshuffled.applying(reshuffled.remove(reshuffled.upcoming("a")))
+
+        assertEquals("c", after.currentId())
+        assertEquals(setOf("b", "d", "e", "f"), after.nextFromContext.map { it.trackId }.toSet())
+        after.flipped().forEach { assertTrue("$it", "a" !in it) }
+        assertEquals(listOf("b", "c", "d", "e", "f"), after.flipped().last())
+    }
+
+    @Test
+    fun `a track moved to the queue plays once, though it was behind too`() {
+        val after = reshuffled.applying(reshuffled.moveToQueue(reshuffled.upcoming("a")))
+
+        assertEquals("c", after.currentId())
+        assertEquals(queued("a"), after.upNext)
+        after.flipped().forEach { assertEquals("$it", 1, it.count { id -> id == "a" }) }
+        assertEquals(listOf("b", "c", "a", "d", "e", "f"), after.flipped().last())
+    }
+
+    @Test
+    fun `a track tapped in next from plays once, though it was behind too`() {
+        // Not the next one, which would play in its place anyway.
+        val id = reshuffled.entries.drop(reshuffled.current + 2).first {
+            it.trackId in "ab"
+        }.trackId
+        val after = reshuffled.applying(reshuffled.jumpTo(reshuffled.upcoming(id)))
+
+        assertEquals(id, after.currentId())
+        after.flipped().forEach { assertEquals("$it", 1, it.count { other -> other == id }) }
     }
 
     @Test

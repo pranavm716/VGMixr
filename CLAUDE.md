@@ -77,6 +77,7 @@ Android music player for Pokémon (later other) game soundtracks. Kotlin, Jetpac
 
 ## Gotchas (add as discovered)
 - YouTube's media servers slow an open-ended request to about playback speed (35 KB/s), but serve bounded byte ranges at full speed (MB/s): downloads read through `ChunkedDataSource` (4 MB ranges).
+- A 403 on a stream URL means that URL is bad, and `CachingStreamResolver` keeps URLs for an hour: whoever meets a 403 must `forget` it (playback's failover, `RefusedUrlDataSource` for downloads) or every retry gets the same one. A download refused through all its retries waits 15 min (`RefusedDownloads`), so it can't use up `LookupPacer`'s hourly lookups.
 - Only downloads write the media store. If playback wrote too, the player (holding a stream open while it buffers) and a download of the same video would wait on each other forever, stalling every download.
 - The extractor breaks when YouTube changes. Cached downloads must keep playing without it.
 - Lossy codecs (Opus/MP3) can leave gaps at loop seams. Use FLAC or verify before building v2 looping.

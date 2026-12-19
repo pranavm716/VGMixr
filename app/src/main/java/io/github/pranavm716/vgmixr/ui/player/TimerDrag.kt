@@ -77,6 +77,13 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     private var axis: TimerAxis? = null
     private var isTap = true
 
+    /**
+     * How far around the start the cap stays as it is. A drag is told from a tap only after
+     * [AXIS_SLOP], nearly a step of the cap, so it counts from there: the dial opens at the current
+     * cap and moves from it. A hold opened it already.
+     */
+    private var capSlack = AXIS_SLOP
+
     /** Whether the finger has neither moved nor been held yet, so holding still opens the dial. */
     val canHold: Boolean get() = isTap
 
@@ -88,6 +95,7 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     fun hold(): TimerPulse? {
         if (!canHold) return null
         isTap = false
+        capSlack = 0f
         val held = if (sleepRuns) TimerAxis.SLEEP else TimerAxis.CAP
         axis = held
         dial = TimerDial(held, null)
@@ -98,8 +106,9 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     fun moveTo(dx: Float, dy: Float): TimerPulse? {
         val axis = axis ?: pickAxis(dx, dy)?.also { axis = it } ?: return null
         val before = dial
-        val picked = pick(axis, dx, dy, before)
-        at = barAt(axis, dx, dy, picked)
+        val capDy = dy - dy.coerceIn(-capSlack, capSlack)
+        val picked = pick(axis, dx, capDy, before)
+        at = barAt(axis, dx, capDy, picked)
         dial = TimerDial(axis, picked)
         return when (picked) {
             before?.picked -> null
@@ -268,7 +277,7 @@ private fun capAt(cap: LengthCap, seconds: Int): Float {
 private fun sleepAt(minutes: Int): Float =
     if (minutes == 0) OFF_AT else -(SLEEP_FIRST + (minutes / SLEEP_STEP - 1) * SLEEP_SPACING)
 
-// A drag's first 10 dp pick its axis, unless a hold did. Closer than 12 dp to the start, a
+// A drag's first 10 dp pick its axis, unless a hold did, and change no cap. Closer than 12 dp to the start, a
 // drag left changes nothing.
 private const val AXIS_SLOP = 10f
 private const val STAY = 12f

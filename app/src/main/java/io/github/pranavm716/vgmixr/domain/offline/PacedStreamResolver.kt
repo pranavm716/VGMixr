@@ -10,16 +10,19 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * The resolver downloads use: each lookup waits its turn under [pacer], and a bot check pauses
- * the ones after it. Playback keeps the unpaced resolver, so a tap never waits on a fill.
+ * the ones after it. A URL already [cached] asks YouTube nothing, so it neither waits nor counts.
+ * Playback keeps the unpaced resolver, so a tap never waits on a fill.
  */
 class PacedStreamResolver(
     private val upstream: StreamResolver,
     private val pacer: LookupPacer,
+    private val cached: (videoId: String) -> StreamResolution? = { null },
     private val now: () -> Instant
 ) : StreamResolver {
     private val turn = Mutex()
 
     override suspend fun resolve(videoId: String): StreamResolution = turn.withLock {
+        cached(videoId)?.let { return it }
         delay(pacer.waitBefore(now()).toMillis())
         pacer.onLookup(now())
         upstream.resolve(videoId).also {

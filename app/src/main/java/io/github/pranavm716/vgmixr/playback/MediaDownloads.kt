@@ -8,6 +8,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
@@ -24,9 +25,11 @@ import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
 import io.github.pranavm716.vgmixr.domain.offline.OfflineDownloader
 import io.github.pranavm716.vgmixr.domain.offline.OfflineStore
 import io.github.pranavm716.vgmixr.domain.offline.OfflineSync
+import io.github.pranavm716.vgmixr.domain.offline.RefusedDownloads
 import io.github.pranavm716.vgmixr.domain.offline.downloadLabel
 import io.github.pranavm716.vgmixr.domain.playback.BrokenSources
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackDiagnostics
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,6 +55,7 @@ class MediaDownloader @Inject constructor(
     private val brokenSources: BrokenSources,
     catalogRepository: CatalogRepository,
     private val diagnostics: PlaybackDiagnostics,
+    private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher
 ) : OfflineDownloader {
@@ -62,8 +66,9 @@ class MediaDownloader @Inject constructor(
         .stateIn(scope, SharingStarted.Eagerly, Catalog(emptyList(), emptyList(), emptyList()))
     private val entries = store.entries.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
-    @Volatile
+    // Both used on the main thread only.
     private var pending: List<String> = emptyList()
+    private val refused = RefusedDownloads()
 
     init {
         main.post { manager.addListener(Listener()) }
@@ -81,29 +86,37 @@ class MediaDownloader @Inject constructor(
      * Only the first two of [videoIds] may run, one at a time; the rest wait, held with their
      * bytes kept, so the fill order holds (the manager runs downloads in the order they were
      * added) and a prefetch can overtake a long album download without losing it. The second
-     * keeps the manager busy between one download and the next, so the notification stays up.
+     * keeps the manager busy between one download and the next, so the notification stays up. A
+     * video YouTube just refused ([RefusedDownloads]) waits too, whatever its place.
      */
     override fun download(videoIds: List<String>) {
-        pending = videoIds
         main.post {
-            val next = videoIds.take(2).toSet()
-            manager.currentDownloads
-                .filter { it.request.id !in next && it.stopReason == Download.STOP_REASON_NONE }
-                .forEach { manager.setStopReason(it.request.id, WAITING) }
-            videoIds.forEach {
-                manager.addDownload(
-                    DownloadRequest.Builder(it, Uri.parse(STREAM_URI_PREFIX + it))
-                        .setCustomCacheKey(it)
-                        .build(),
-                    if (it in next) Download.STOP_REASON_NONE else WAITING
-                )
-            }
-            startService()
+            pending = videoIds
+            fill()
         }
     }
 
+    private fun fill() {
+        val next = refused.ready(pending, clock.instant()).take(2).toSet()
+        manager.currentDownloads
+            .filter { it.request.id !in next && it.stopReason == Download.STOP_REASON_NONE }
+            .forEach { manager.setStopReason(it.request.id, WAITING) }
+        pending.forEach {
+            manager.addDownload(
+                DownloadRequest.Builder(it, Uri.parse(STREAM_URI_PREFIX + it))
+                    .setCustomCacheKey(it)
+                    .build(),
+                if (it in next) Download.STOP_REASON_NONE else WAITING
+            )
+        }
+        if (next.isNotEmpty()) startService()
+    }
+
     override fun remove(videoIds: List<String>) {
-        main.post { videoIds.forEach(manager::removeDownload) }
+        main.post {
+            pending = pending - videoIds.toSet()
+            videoIds.forEach(manager::removeDownload)
+        }
         // What playback stored of a video has no download to remove, so the cache is cleared too.
         scope.launch(io) { videoIds.forEach(cache::removeResource) }
         diagnostics.log("offline: remove ${videoIds.joinToString()}")
@@ -154,25 +167,39 @@ class MediaDownloader @Inject constructor(
         ) {
             val videoId = download.request.id
             when (download.state) {
-                Download.STATE_COMPLETED -> scope.launch {
-                    store.setComplete(videoId, download.bytesDownloaded)
-                    diagnostics.log(
-                        "offline: downloaded $videoId (${download.bytesDownloaded / 1024} KB)"
-                    )
+                Download.STATE_COMPLETED -> {
+                    // Or the next fill would fetch it again.
+                    pending = pending - videoId
+                    scope.launch {
+                        store.setComplete(videoId, download.bytesDownloaded)
+                        diagnostics.log(
+                            "offline: downloaded $videoId (${download.bytesDownloaded / 1024} KB)"
+                        )
+                    }
                 }
 
-                Download.STATE_FAILED -> scope.launch {
-                    diagnostics.log("offline: download $videoId failed: $finalException")
-                    val broken = generateSequence<Throwable>(finalException) { it.cause }
-                        .filterIsInstance<BrokenStreamException>()
-                        .firstOrNull() ?: return@launch
-                    val trackId = store.entries.first()[videoId]?.trackIds?.minOrNull()
-                        ?: return@launch
-                    // The sync then picks the track's next source.
-                    brokenSources.mark(videoId, trackId, broken.reason, broken.detail)
-                }
+                Download.STATE_FAILED -> onFailed(videoId, finalException)
 
                 else -> Unit
+            }
+        }
+
+        private fun onFailed(videoId: String, exception: Exception?) {
+            diagnostics.log("offline: download $videoId failed: $exception")
+            val causes = generateSequence<Throwable>(exception) { it.cause }
+            if (causes.any { it is HttpDataSource.InvalidResponseCodeException }) {
+                refused.onRefused(videoId, clock.instant())
+                diagnostics.log("offline: $videoId waits ${refused.hold.toMinutes()} min")
+                fill()
+                // A second late, so the hold is over by the clock too.
+                main.postDelayed(::fill, refused.hold.toMillis() + 1_000)
+            }
+            val broken = causes.filterIsInstance<BrokenStreamException>().firstOrNull() ?: return
+            scope.launch {
+                val trackId = store.entries.first()[videoId]?.trackIds?.minOrNull()
+                    ?: return@launch
+                // The sync then picks the track's next source.
+                brokenSources.mark(videoId, trackId, broken.reason, broken.detail)
             }
         }
     }

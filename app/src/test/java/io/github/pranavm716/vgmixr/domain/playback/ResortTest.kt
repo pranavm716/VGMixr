@@ -22,20 +22,23 @@ class ResortTest {
     private val reversed = listOf("e", "d", "c", "b", "a")
 
     @Test
-    fun `with shuffle off next from is the tracks after the current one in the new order`() {
+    fun `with shuffle off the list is in the new order around the current track`() {
         val after = inOrder.applying(inOrder.resort(rse, reversed, shuffle = false))
 
-        assertEquals(listOf("a", "b", "q1", "a"), after.ids())
-        assertEquals(1, after.current)
+        assertEquals(listOf("e", "d", "c", "b", "q1", "a"), after.ids())
+        assertEquals(3, after.current)
         assertEquals(queued("q1"), after.upNext)
         assertEquals(listOf(at("a", 4)), after.nextFromContext)
     }
 
     @Test
-    fun `the tracks played keep their place and take their new positions`() {
+    fun `the tracks behind take their new positions`() {
         val after = inOrder.applying(inOrder.resort(rse, reversed, shuffle = false))
 
-        assertEquals(listOf(at("a", 4), at("b", 3)), after.entries.take(2))
+        assertEquals(
+            listOf(at("e", 0), at("d", 1), at("c", 2), at("b", 3)),
+            after.entries.take(4)
+        )
     }
 
     @Test
@@ -61,7 +64,8 @@ class ResortTest {
 
         val after = resorted.applying(resorted.unshuffle())
 
-        assertEquals(listOf("c", "b", "a"), after.ids())
+        assertEquals(listOf("e", "d", "c", "b", "a"), after.ids())
+        assertEquals(2, after.current)
     }
 
     @Test
@@ -77,8 +81,8 @@ class ResortTest {
 
         val after = queue.applying(queue.resort(rse, reversed, shuffle = false))
 
-        assertEquals(listOf("a", "b", "q1", "a"), after.ids())
-        assertEquals(2, after.current)
+        assertEquals(listOf("e", "d", "c", "b", "q1", "a"), after.ids())
+        assertEquals(4, after.current)
     }
 
     @Test
@@ -111,9 +115,9 @@ class ResortTest {
             tapped.resort(rse, listOf("b", "e", "d", "c", "a"), shuffle = false)
         )
 
-        assertEquals(listOf("a", "b", "d", "q1", "e", "c", "a"), after.ids())
-        assertEquals(2, after.current)
-        assertEquals(null, after.entries[2].listIndex)
+        assertEquals(listOf("b", "d", "q1", "e", "c", "a"), after.ids())
+        assertEquals(1, after.current)
+        assertEquals(null, after.entries[1].listIndex)
     }
 
     @Test

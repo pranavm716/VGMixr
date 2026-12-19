@@ -61,7 +61,6 @@ import io.github.pranavm716.vgmixr.domain.playback.leftCatalog
 import io.github.pranavm716.vgmixr.domain.playback.nextSource
 import io.github.pranavm716.vgmixr.domain.playback.onSourceFailure
 import io.github.pranavm716.vgmixr.domain.playback.playableStreams
-import io.github.pranavm716.vgmixr.domain.playlist.PlaylistRepository
 import io.github.pranavm716.vgmixr.ui.components.coverFamilies
 import java.io.File
 import java.time.Clock
@@ -128,9 +127,6 @@ class PlaybackService : MediaSessionService() {
     lateinit var currentPlay: CurrentPlay
 
     @Inject
-    lateinit var playlists: PlaylistRepository
-
-    @Inject
     lateinit var offline: OfflineStore
 
     @Inject
@@ -148,7 +144,6 @@ class PlaybackService : MediaSessionService() {
     }
     private val catalog = MutableStateFlow<Catalog?>(null)
     private val marks = MutableStateFlow<Map<String, BrokenMark>>(emptyMap())
-    private val favorites = MutableStateFlow<Set<String>>(emptySet())
     private var session: MediaSession? = null
 
     override fun onCreate() {
@@ -221,11 +216,12 @@ class PlaybackService : MediaSessionService() {
         // The session (the app, the notification, media keys) gets the player through NextPresses,
         // so a press of next is told apart from the service's own skips (Failover).
         val nextPresses = NextPresses(player)
-        val session = MediaSession.Builder(this, nextPresses)
+        val timedEnding = TimedEnding(player, lengthCap, sleepTimers, scope, diagnostics)
+        val session = MediaSession.Builder(this, CappedEnd(nextPresses, timedEnding::restsAtMs))
             .setCallback(Callback())
             .setSessionActivity(openApp)
             .setMediaButtonPreferences(
-                mediaButtons(this, player.shuffleModeEnabled, favorite = false)
+                mediaButtons(this, player.shuffleModeEnabled, lengthCap.cap.value.on)
             )
             .build()
         player.addListener(Failover(player, session))
@@ -250,7 +246,7 @@ class PlaybackService : MediaSessionService() {
             }
         }
         player.addListener(PlayRecording(player, nextPresses))
-        player.addListener(TimedEnding(player, lengthCap, sleepTimers, scope, diagnostics))
+        player.addListener(timedEnding)
         player.addListener(QueueSaving())
         // The queue Android killed the app with comes back, paused where it was; a tap that got in
         // first wins.
@@ -268,33 +264,22 @@ class PlaybackService : MediaSessionService() {
         player.addListener(
             object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
-                    if (events.containsAny(
-                            Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
-                            Player.EVENT_MEDIA_ITEM_TRANSITION
-                        )
-                    ) {
+                    if (events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) {
                         updateButtons(session)
                     }
                 }
             }
         )
-        scope.launch {
-            playlists.favorites.collect {
-                favorites.value = it
-                updateButtons(session)
-            }
-        }
+        scope.launch { lengthCap.cap.collect { updateButtons(session) } }
         this.session = session
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /** The notification's shuffle and favorite buttons, showing the player's state. */
-    private fun updateButtons(session: MediaSession) {
-        val player = session.player
-        val favorite = player.currentMediaItem?.mediaId in favorites.value
-        session.setMediaButtonPreferences(mediaButtons(this, player.shuffleModeEnabled, favorite))
-    }
+    /** The notification's shuffle and length cap buttons, showing their state. */
+    private fun updateButtons(session: MediaSession) = session.setMediaButtonPreferences(
+        mediaButtons(this, session.player.shuffleModeEnabled, lengthCap.cap.value.on)
+    )
 
     override fun onDestroy() {
         session?.run {
@@ -315,7 +300,7 @@ class PlaybackService : MediaSessionService() {
                 .setAvailableSessionCommands(
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(toggleShuffle)
-                        .add(toggleFavorite)
+                        .add(toggleCap)
                         .add(resortCommand)
                         .build()
                 )
@@ -336,10 +321,7 @@ class PlaybackService : MediaSessionService() {
                     if (edits.isNotEmpty()) scope.launch { player.applyResolving(edits) }
                 }
 
-                TOGGLE_FAVORITE -> player.currentMediaItem?.mediaId?.let { trackId ->
-                    val favorite = trackId in favorites.value
-                    scope.launch { playlists.setFavorite(trackId, !favorite) }
-                }
+                TOGGLE_CAP -> lengthCap.cap.value.let { lengthCap.set(it.copy(on = !it.on)) }
 
                 else -> return super.onCustomCommand(session, controller, customCommand, args)
             }
@@ -654,7 +636,7 @@ private class NextPresses(player: Player) : ForwardingPlayer(player) {
 }
 
 /**
- * Turning shuffle on shuffles "Next from"; turning it off puts it back in list order. Here, so a
+ * Turning shuffle on shuffles the list; turning it off puts it back in order. Here, so a
  * flip from the app, the notification or the lock screen all rearrange the same way. The setting
  * is saved for the next launch. The tracks heard most recently go last (smart shuffle), so turning
  * it on waits for history's first load after a cold start.
