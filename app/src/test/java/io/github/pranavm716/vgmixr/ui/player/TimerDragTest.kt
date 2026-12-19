@@ -46,11 +46,11 @@ class TimerDragTest {
     }
 
     @Test
-    fun `left adds 1 to 30 min to a running timer, 1 at 24 dp to 30 at 304 dp`() {
-        assertEquals(TimerCommand.ExtendSleep(1), released(-24f, 0f, sleepRuns = true))
-        assertEquals(TimerCommand.ExtendSleep(2), released(-33.7f, 0f, sleepRuns = true))
-        assertEquals(TimerCommand.ExtendSleep(30), released(-304f, 0f, sleepRuns = true))
-        assertEquals(TimerCommand.ExtendSleep(30), released(-320f, 0f, sleepRuns = true))
+    fun `left adds 5 to 60 min to a running timer, over the same distances`() {
+        assertEquals(TimerCommand.ExtendSleep(5), released(-24f, 0f, sleepRuns = true))
+        assertEquals(TimerCommand.ExtendSleep(10), released(-45.8f, 0f, sleepRuns = true))
+        assertEquals(TimerCommand.ExtendSleep(60), released(-264f, 0f, sleepRuns = true))
+        assertEquals(TimerCommand.ExtendSleep(60), released(-320f, 0f, sleepRuns = true))
     }
 
     @Test
@@ -114,7 +114,7 @@ class TimerDragTest {
         assertEquals(TimerDial(TimerAxis.SLEEP, null), running.dial)
         assertEquals(null, running.release())
         running.moveTo(-24f, 60f)
-        assertEquals(TimerCommand.ExtendSleep(1), running.release())
+        assertEquals(TimerCommand.ExtendSleep(5), running.release())
     }
 
     @Test
@@ -141,10 +141,10 @@ class TimerDragTest {
     }
 
     @Test
-    fun `it pulses sideways too, on every minute and on Off`() {
+    fun `it pulses sideways too, on every tick and on Off`() {
         val drag = drag(sleepRuns = true)
         assertEquals(TimerPulse.TICK, drag.moveTo(-24f, 0f))
-        assertEquals(TimerPulse.TICK, drag.moveTo(-33.7f, 0f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(-45.8f, 0f))
         assertEquals(TimerPulse.START, drag.moveTo(-5f, 0f))
         assertEquals(TimerPulse.TICK, drag.moveTo(15f, 0f))
         assertEquals(TimerPulse.START, drag.moveTo(0f, 0f))
@@ -200,7 +200,7 @@ class TimerDragTest {
             assertEquals(-24f, barAt(-23f))
             assertEquals(-25f, barAt(-25f))
             assertEquals(-57f, barAt(-57f))
-            assertEquals(if (sleepRuns) -304f else -264f, barAt(-400f))
+            assertEquals(-264f, barAt(-400f))
             // Back the same way.
             assertEquals(-24f, barAt(-13f))
             assertEquals(0f, barAt(-8f))
@@ -279,18 +279,18 @@ class TimerDragTest {
         assertEquals(DialTick(-264f, 12f, TickKind.PLAIN, "60"), setting.last())
 
         val extending = sleepTicks(sleepRuns = true)
-        assertEquals(31, extending.size)
+        assertEquals(13, extending.size)
         assertEquals(DialTick(16f, 12f, TickKind.OFF, null), extending.first())
-        assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "+1"), extending[1])
+        assertEquals(DialTick(-24f, 12f, TickKind.PLAIN, "+5"), extending[1])
         assertEquals(null, extending[2].label)
-        assertEquals("+30", extending.last().label)
-        assertEquals(-304f, extending.last().at, 0.01f)
+        assertEquals("+60", extending.last().label)
+        assertEquals(setting.map { it.at }, extending.drop(1).map { it.at })
     }
 
     @Test
-    fun `the sleep dials are centered on the screen, whose middle is 144 dp left of the button`() {
+    fun `the sleep dials' minutes are centered on the screen, 144 dp left of the button`() {
         for (sleepRuns in listOf(false, true)) {
-            val ats = sleepTicks(sleepRuns).map { it.at }
+            val ats = sleepTicks(sleepRuns).filter { it.kind != TickKind.OFF }.map { it.at }
             assertEquals(-144f, (ats.min() + ats.max()) / 2, 0.01f)
         }
     }
