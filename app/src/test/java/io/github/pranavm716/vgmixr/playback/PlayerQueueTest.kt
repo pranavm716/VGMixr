@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pranavm716.vgmixr.domain.playback.PlayQueue
@@ -71,5 +72,53 @@ class PlayerQueueTest {
         assertSame(playing, player.currentMediaItem)
         assertEquals(1_234, player.currentPosition)
         assertEquals(emptyList<MediaItem?>(), transitions)
+    }
+
+    @Test
+    fun `shuffle off from a list's first shuffled track suits the session, which follows along`() {
+        // t60 plays first; t0 to t59 go behind it, far past where the queue was.
+        val shuffled = PlayQueue.EMPTY.playFrom(
+            (0 until 80).map { "t$it" },
+            QueueContext.Remixes,
+            index = 60,
+            shuffle = true,
+            random = Random(1)
+        )
+        player.setMediaItems(
+            shuffled.entries.map {
+                queueRequest(it).buildUpon().setUri(STREAM_URI_PREFIX + it.trackId).build()
+            }
+        )
+        player.shuffleModeEnabled = true
+        val session = MediaSession.Builder(
+            ApplicationProvider.getApplicationContext(),
+            player
+        ).build()
+        // From within the player's event, as the service does it.
+        player.addListener(
+            object : Player.Listener {
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) =
+                    player.apply(
+                        player.queue().run {
+                            if (shuffleModeEnabled) shuffle(Random(2)) else unshuffle()
+                        }
+                    )
+            }
+        )
+        try {
+            repeat(2) {
+                player.shuffleModeEnabled = false
+                shadowOf(player.applicationLooper).idle()
+                assertEquals((0 until 80).map { "t$it" }, player.queue().entries.map { it.trackId })
+                assertEquals(60, player.currentMediaItemIndex)
+
+                player.shuffleModeEnabled = true
+                shadowOf(player.applicationLooper).idle()
+                assertEquals("t60", player.currentMediaItem?.mediaId)
+                assertEquals(79, player.queue().nextFromContext.size)
+            }
+        } finally {
+            session.release()
+        }
     }
 }

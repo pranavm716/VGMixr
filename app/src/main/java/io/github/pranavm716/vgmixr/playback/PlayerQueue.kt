@@ -69,8 +69,10 @@ fun Player.apply(edit: QueueEdit) {
             val current = currentMediaItemIndex
             val before = edit.before.map(::getMediaItemAt)
             val after = edit.after.map(::getMediaItemAt)
-            replaceMediaItems(edit.from, mediaItemCount, after)
+            // Before the current track first. Within a player event (shuffle's) the session hears of
+            // each step only after the last, and throws if the track's final place isn't in it yet.
             if (edit.before != (0 until current).toList()) replaceMediaItems(0, current, before)
+            replaceMediaItems(edit.from - current + before.size, mediaItemCount, after)
         }
 
         // Only the list positions change; the items keep their streams and keep playing.
