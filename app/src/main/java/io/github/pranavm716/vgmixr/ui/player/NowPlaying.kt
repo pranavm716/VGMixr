@@ -103,7 +103,8 @@ fun NowPlayingHeader(
         Modifier
             .fillMaxWidth()
             .height(66.dp)
-            .padding(horizontal = 4.dp),
+            // Puts the flag's and the arrow's outer edges in line with the art's.
+            .padding(horizontal = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val reported = visible?.reported == true
@@ -112,12 +113,7 @@ fun NowPlayingHeader(
                 painterResource(if (reported) R.drawable.ic_flag_filled else R.drawable.ic_flag),
                 contentDescription = stringResource(
                     if (reported) R.string.report_remove else R.string.report_wrong_source
-                ),
-                tint = if (reported) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    LocalContentColor.current
-                }
+                )
             )
         }
         // The tap target is as wide as the text and as tall as the header, with no ripple.
@@ -145,7 +141,10 @@ fun NowPlayingHeader(
             IconButton(onClick = { uriHandler.openUri(youtubeUrl) }) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_outward),
-                    contentDescription = stringResource(R.string.open_on_youtube)
+                    contentDescription = stringResource(R.string.open_on_youtube),
+                    // Lighter than the flag, and with its weight at the top: larger and lower, it
+                    // looks as large and as high.
+                    modifier = Modifier.offset(y = 1.dp).size(27.dp)
                 )
             }
         } else {

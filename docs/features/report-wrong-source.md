@@ -15,7 +15,7 @@ Done: 15e-a and 15e-b on one branch (the user chose one PR).
 - A report clears itself on the phone when an imported catalog no longer picks that video for that track (the fix shipped). Nothing else clears it but a second tap. (planning)
 - Review tool: reports show in the Broken tab as their own group, sorted into "Needs a fix" / "Fixed in the draft" as broken marks are. Each candidate on the opened track gets "Replace with this": reject the reported video, accept the candidate, run the app check. No automatic search or pick; the user listens first. (planning)
 
-- The flag is the outline glyph at 33 dp (sized by eye against shuffle) and the filled glyph in the accent while reported. (15e-a)
+- The flag is the outline glyph at 33 dp (sized by eye against shuffle) and the filled glyph in the accent while reported. (15e-a) Since step 15g it sits at the header's start at 24 dp, and is filled in the same color, as the favorite heart is.
 - Reports reach the review tool as Broken-tab reports with reason `wrong` and a "heard at m:ss" detail, so the tab's grouping, track lookup and Open track work unchanged. "Replace with this" is client-side: one `streams` call (accept the candidate first, reject the reported video), then the app check; no new endpoint. A report is fixed once its own track stops using the video, whatever other tracks do. (15e-b)
 - Unit tests get a 2 GB heap: the suite in one JVM ran out of the 512 MB default and hung. (15e-a)
 
