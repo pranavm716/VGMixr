@@ -34,6 +34,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,8 @@ import io.github.pranavm716.vgmixr.ui.components.MarqueeText
 import io.github.pranavm716.vgmixr.ui.components.PlayPauseIcon
 import io.github.pranavm716.vgmixr.ui.components.ThumbnailArt
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Now playing's header: the flag that reports the playing stream as wrong (step 15e), lit once
@@ -348,6 +351,17 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
     val duration = progress.durationMs?.takeIf { it > 0 }
     // While dragging, the thumb and the elapsed time follow the finger; the seek happens on release.
     var dragged by remember { mutableStateOf<Float?>(null) }
+    // Let go, they stay there until the player reports the new position, or the old one would flash
+    // up in between. Another length is another track.
+    var sought by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(sought) {
+        val target = sought ?: return@LaunchedEffect
+        withTimeoutOrNull(SEEK_WAIT_MS) {
+            viewModel.progress.first { it.isAt(target) || it.durationMs != duration }
+        }
+        dragged = null
+        sought = null
+    }
     val fraction = dragged ?: progress.fraction()
     val accent = MaterialTheme.colorScheme.primary
     val cap = viewModel.cap.collectAsStateWithLifecycle().value
@@ -359,15 +373,19 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
         TimeText(formatTime(if (duration != null) (fraction * duration).toLong() else 0))
         Slider(
             value = fraction,
-            onValueChange = { dragged = it },
+            onValueChange = {
+                dragged = it
+                sought = null
+            },
             onValueChangeFinished = {
                 val target = dragged
-                if (target != null &&
-                    duration != null
-                ) {
-                    viewModel.onSeek((target * duration).toLong())
+                if (target != null && duration != null) {
+                    val position = (target * duration).toLong()
+                    viewModel.onSeek(position)
+                    sought = position
+                } else {
+                    dragged = null
                 }
-                dragged = null
             },
             enabled = duration != null,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -510,6 +528,14 @@ private val SKIP_ICON = 44.dp
 private val PLAY_SIZE = 64.dp
 private val PLAY_ICON = 34.dp
 private val LOADING_SIZE = 27.dp
+
+/** Whether this was read after a seek to [target]: there, or played on a little from it. */
+private fun PlaybackProgress.isAt(target: Long): Boolean =
+    positionMs - target in -50..SEEK_PLAYED_ON_MS
+
+// The player reports its position every 250 ms; a seek that hasn't shown after this never will.
+private const val SEEK_WAIT_MS = 1_000L
+private const val SEEK_PLAYED_ON_MS = 500L
 
 private fun PlaybackProgress.fraction(): Float {
     val duration = durationMs?.takeIf { it > 0 } ?: return 0f
