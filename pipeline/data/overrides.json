@@ -68,6 +68,7 @@
     "rse-hideout": { "streams": { "accept": [ { "videoId": "u3QMT0x1jLI" } ] } },
     "rse-introductions": { "streams": { "accept": [ { "videoId": "k_6znrLiBYg" } ] } },
     "rse-title-screen-pokemon-emerald": { "title": "Opening Movie (Emerald)", "streams": { "accept": [ { "videoId": "SxZ-Foy-qiY", "startMs": 2000 } ] } },
+    "rse-battle-team-aqua-team-magma-leaders": { "streams": { "accept": [ { "videoId": "Bd-1aXffkfA" } ], "reject": ["6ktpSbopqtg", "SRsUBDLTrZ0"] } },
 
     "frlg-game-freak-logo": { "mergeInto": "frlg-opening-movie" },
     "frlg-jigglypuffs-song": { "exclude": false, "note": "Short, but music, not a jingle" },

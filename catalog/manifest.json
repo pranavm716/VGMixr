@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-18T07:44:31Z",
+  "generatedAt": "2026-12-19T05:19:36Z",
   "games": [
     {
       "id": "red",
@@ -3613,15 +3613,9 @@
       "sources": [
         {
           "type": "stream",
-          "videoId": "6ktpSbopqtg",
+          "videoId": "Bd-1aXffkfA",
           "startMs": 0,
-          "confidence": 0.83
-        },
-        {
-          "type": "stream",
-          "videoId": "SRsUBDLTrZ0",
-          "startMs": 0,
-          "confidence": 0.81
+          "confidence": 1.0
         }
       ]
     },
