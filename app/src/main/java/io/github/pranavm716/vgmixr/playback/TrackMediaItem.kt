@@ -23,6 +23,7 @@ private const val VIDEO_ID = "videoId"
 private const val CONTEXT = "context"
 private const val RETRIED = "retried"
 private const val LIST_INDEX = "listIndex"
+private const val DURATION = "duration"
 
 /**
  * The player item for [track], playing its playable source number [sourceIndex]; [context] is where
@@ -121,5 +122,19 @@ val MediaItem.listIndex: Int?
 /** This item with [listIndex] as its place in its list, playing as it did. */
 fun MediaItem.withListIndex(listIndex: Int?): MediaItem =
     buildUpon().setRequestMetadata(contextRequest(context, listIndex)).build()
+
+/** The length this item was last known to have, for before the player has loaded it. */
+val MediaItem.knownDurationMs: Long?
+    get() = mediaMetadata.extras?.takeIf { it.containsKey(DURATION) }?.getLong(DURATION)
+
+/** This item with [durationMs] as its [knownDurationMs], playing as it did. */
+fun MediaItem.withKnownDuration(durationMs: Long?): MediaItem {
+    if (durationMs == null) return this
+    val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY)
+        .apply { putLong(DURATION, durationMs) }
+    return buildUpon()
+        .setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build())
+        .build()
+}
 
 fun MediaItem.queueEntry(): QueueEntry = QueueEntry(mediaId, context, listIndex)

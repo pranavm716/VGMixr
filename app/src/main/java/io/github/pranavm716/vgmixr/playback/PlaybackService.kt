@@ -54,7 +54,6 @@ import io.github.pranavm716.vgmixr.domain.playback.QueueEdit
 import io.github.pranavm716.vgmixr.domain.playback.QueueEntry
 import io.github.pranavm716.vgmixr.domain.playback.QueueStore
 import io.github.pranavm716.vgmixr.domain.playback.ResolveFailure
-import io.github.pranavm716.vgmixr.domain.playback.SavedQueue
 import io.github.pranavm716.vgmixr.domain.playback.ShuffleSetting
 import io.github.pranavm716.vgmixr.domain.playback.SleepTimers
 import io.github.pranavm716.vgmixr.domain.playback.SourceFailure
@@ -407,8 +406,11 @@ class PlaybackService : MediaSessionService() {
         val saved = queueStore.load()?.restorable() ?: return null
         val catalog = catalog.filterNotNull().first()
         val fresh = freshMarks().also { marks.value = it }
-        val items = saved.entries.map {
-            catalog.startItem(it.trackId, it.context, it.listIndex, fresh, artwork)
+        val items = saved.entries.mapIndexed { index, entry ->
+            val item =
+                catalog.startItem(entry.trackId, entry.context, entry.listIndex, fresh, artwork)
+            // Nothing loads until play, so the seek bar needs the length as saved.
+            if (index == saved.current) item.withKnownDuration(saved.durationMs) else item
         }
         diagnostics.log("restore ${items.size} tracks at #${saved.current}")
         return MediaSession.MediaItemsWithStartPosition(items, saved.current, saved.positionMs)
@@ -550,8 +552,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Saves the queue whenever it or the track playing changes, and the position on a pause or seek, so
-     * the queue survives Android killing the app. A queue that ended saves its last track from the
+     * Saves the queue whenever it or the track playing changes, and the position on a pause or seek,
+     * so the queue survives Android killing the app. A queue that ended saves its last track from the
      * start.
      */
     private inner class QueueSaving : Player.Listener {
@@ -563,13 +565,7 @@ class PlaybackService : MediaSessionService() {
                     Player.EVENT_POSITION_DISCONTINUITY
                 )
             ) {
-                val queue = player.queue()
-                val position = if (player.playbackState == Player.STATE_ENDED) {
-                    0
-                } else {
-                    player.currentPosition
-                }
-                queueStore.save(SavedQueue(queue.entries, queue.current, position))
+                queueStore.save(player.savedQueue())
             }
         }
     }

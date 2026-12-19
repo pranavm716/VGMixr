@@ -1,14 +1,48 @@
 package io.github.pranavm716.vgmixr.playback
 
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.pranavm716.vgmixr.domain.playback.PlayQueue
+import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
 import io.github.pranavm716.vgmixr.domain.playback.QueueEdit
+import io.github.pranavm716.vgmixr.domain.playback.SavedQueue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 
 /** The player's items as the domain's queue. */
 fun Player.queue(): PlayQueue = PlayQueue(
     entries = (0 until mediaItemCount).map { getMediaItemAt(it).queueEntry() },
     current = if (mediaItemCount == 0) -1 else currentMediaItemIndex
 )
+
+/** Where the current track is, and its length: until the player has loaded it, the one last known. */
+fun Player.progress() = PlaybackProgress(
+    currentPosition,
+    duration.takeIf { it != C.TIME_UNSET } ?: currentMediaItem?.knownDurationMs
+)
+
+/** The queue to save; one that ended has its last track at the start. */
+fun Player.savedQueue(): SavedQueue {
+    val queue = queue()
+    val progress = progress()
+    val position = if (playbackState == Player.STATE_ENDED) 0 else progress.positionMs
+    return SavedQueue(queue.entries, queue.current, position, progress.durationMs)
+}
+
+/** What [read] gives at once whenever the [track] changes, and a few times a second in between. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun progressTicks(track: Flow<String?>, read: () -> PlaybackProgress): Flow<PlaybackProgress> =
+    track.distinctUntilChanged().transformLatest {
+        while (true) {
+            emit(read())
+            delay(PROGRESS_INTERVAL_MS)
+        }
+    }
+
+private const val PROGRESS_INTERVAL_MS = 250L
 
 /** Applies [edit] to the player, as [PlayQueue.applying] does to the queue. */
 fun Player.apply(edit: QueueEdit) {
