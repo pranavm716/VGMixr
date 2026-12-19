@@ -60,9 +60,10 @@ import kotlin.math.abs
  * The timer button's dial, over the lower part of now playing while the button is dragged or held:
  * ticks along the drag around the button, and a bubble naming what is being set and its value. It
  * only shows; the touch stays with [TimerButton]. An accent bar and the bubble glide with the finger
- * while the value moves in steps, and the ticks near the bar take its color. It opens with the ticks
- * growing in from the button outward, each in its place, so the finger's aim never moves; let go,
- * the bar slides onto the picked tick as the dial fades.
+ * (from the start to the sleep timer's first tick they jump) while the value moves in steps, and the
+ * ticks near the bar take its color. It opens with the ticks growing in from the button outward,
+ * each in its place, so the finger's aim never moves; let go, the bar slides onto the picked tick as
+ * the dial fades.
  */
 @Composable
 fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
@@ -101,7 +102,7 @@ private fun DialContent(
     icon: @Composable () -> Unit
 ) {
     val (dial, cap, sleep) = shown
-    // Per axis: a held dial that a drag turns the other way opens anew.
+    // Per axis: a new drag along the other one, while the last dial fades, opens anew.
     val reveal = remember(dial.axis) { Animatable(0f) }
     LaunchedEffect(reveal) {
         reveal.animateTo(1f, tween(REVEAL_MS, easing = LinearOutSlowInEasing))
@@ -290,6 +291,17 @@ private fun DrawScope.drawTick(
 ) {
     val isCurrent = tick.kind == TickKind.CURRENT
     val color = lerp(if (isCurrent) colors.strong else colors.plain, colors.accent, glow)
+    if (tick.kind == TickKind.NEUTRAL) {
+        // Level with the middle of the longer ticks.
+        val up = SLEEP_TICKS_BOTTOM + (SLEEP_TICK_LONG / 2).dp
+        drawCircle(
+            color,
+            radius = tick.length.dp.toPx() / 2 * grown,
+            center = center + Offset(tick.at.dp.toPx(), -up.toPx()),
+            alpha = grown
+        )
+        return
+    }
     drawBar(color, tick.at, tick.length * grown, isCap, center, TICK_WIDTH, grown)
     if (label == null) return
     val text = measurer.measure(label, labelStyle)

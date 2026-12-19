@@ -32,6 +32,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -106,7 +107,7 @@ class TimerButtonTest {
     fun `dragging down shortens the cap, shown on the dial, and leaves the sheet open`() {
         touch {
             down(center)
-            by(0, 15)
+            by(0, 8)
             by(0, 5)
         }
         compose.onNodeWithText("Length cap").assertExists()
@@ -120,6 +121,15 @@ class TimerButtonTest {
     }
 
     @Test
+    fun `at its longest the cap's dial fits below the button`() {
+        val button = compose.onNodeWithContentDescription("Timer", substring = true)
+            .getUnclippedBoundsInRoot()
+        val shortest = capTicks(LengthCap(on = true, seconds = 420)).maxOf { it.at }
+        val bottom = (button.top + button.bottom).value / 2 + shortest
+        assertTrue("the dial ends at $bottom of 780 dp", bottom <= 780 - 8)
+    }
+
+    @Test
     fun `the bubble follows the finger between two lengths`() {
         // Unmerged: the sheet merges its texts into one node, which never moves.
         fun top() = compose.onNodeWithText("2:30", useUnmergedTree = true)
@@ -127,7 +137,7 @@ class TimerButtonTest {
 
         touch {
             down(center)
-            by(0, 15)
+            by(0, 8)
             by(0, 5)
         }
         val before = top()
@@ -152,10 +162,10 @@ class TimerButtonTest {
             down(center)
             by(-24, 0)
         }
-        compose.onNodeWithText("Sleep timer (+1 min)").assertExists()
-        compose.onNodeWithText("11:00").assertExists()
+        compose.onNodeWithText("Sleep timer (+5 min)").assertExists()
+        compose.onNodeWithText("15:00").assertExists()
         touch { up() }
-        assertEquals(11 * 60_000L, timers.progress()?.leftMs)
+        assertEquals(15 * 60_000L, timers.progress()?.leftMs)
     }
 
     @Test
@@ -178,7 +188,7 @@ class TimerButtonTest {
     }
 
     @Test
-    fun `holding still opens the dial, and letting go changes nothing`() {
+    fun `holding still vibrates and opens the dial, and letting go changes nothing`() {
         touch {
             down(center)
             advanceEventTime(500)
@@ -192,7 +202,24 @@ class TimerButtonTest {
 
         touch { up() }
         assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)
-        assertEquals(emptyList<HapticFeedbackType>(), haptics)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun `after a hold a drag across the open dial does nothing`() {
+        touch {
+            down(center)
+            advanceEventTime(500)
+            by(0, 0)
+            by(-60, 0)
+        }
+        compose.onNodeWithText("Length cap").assertExists()
+        compose.onNodeWithText("Sleep timer").assertDoesNotExist()
+
+        touch { up() }
+        assertEquals(null, timers.progress())
+        assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
     }
 
     @Test
