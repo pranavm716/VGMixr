@@ -240,10 +240,10 @@ class TimerDragTest {
 
     @Test
     fun `in short the time left is whole minutes, and seconds in the last one`() {
-        assertEquals("124min", shortTimeLeft(7_435_000))
-        assertEquals("24min", shortTimeLeft(1_440_000))
-        assertEquals("24min", shortTimeLeft(1_380_001))
-        assertEquals("2min", shortTimeLeft(60_001))
+        assertEquals("124m", shortTimeLeft(7_435_000))
+        assertEquals("24m", shortTimeLeft(1_440_000))
+        assertEquals("24m", shortTimeLeft(1_380_001))
+        assertEquals("2m", shortTimeLeft(60_001))
         assertEquals("60s", shortTimeLeft(60_000))
         assertEquals("42s", shortTimeLeft(41_001))
         assertEquals("1s", shortTimeLeft(1))

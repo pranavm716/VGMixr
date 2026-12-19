@@ -166,7 +166,7 @@ class TimerButtonTest {
         val before = button()
 
         timers.start(124)
-        val label = shown("124min").getUnclippedBoundsInRoot()
+        val label = shown("124m").getUnclippedBoundsInRoot()
         assertEquals(before, button())
         assertEquals((before.left + before.right).value, (label.left + label.right).value, 1f)
 
