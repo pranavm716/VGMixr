@@ -22,6 +22,7 @@ import io.github.pranavm716.vgmixr.domain.catalog.CatalogRepository
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogSync
 import io.github.pranavm716.vgmixr.domain.history.PlayHistory
 import io.github.pranavm716.vgmixr.domain.history.RecentPlays
+import io.github.pranavm716.vgmixr.domain.history.SkipHistory
 import io.github.pranavm716.vgmixr.domain.playback.BrokenSources
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackController
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackDiagnostics
@@ -104,8 +105,11 @@ object PlaybackModule {
 
     @Provides
     @Singleton
-    fun provideRecentPlays(history: PlayHistory, @ApplicationScope scope: CoroutineScope) =
-        RecentPlays(history, scope)
+    fun provideRecentPlays(
+        history: PlayHistory,
+        skips: SkipHistory,
+        @ApplicationScope scope: CoroutineScope
+    ) = RecentPlays(history, skips, scope)
 
     @Provides
     fun provideShuffleSetting(setting: PrefsShuffleSetting): ShuffleSetting = setting

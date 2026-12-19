@@ -10,10 +10,19 @@ import kotlin.random.Random
 const val HELD_FRACTION = 2.0 / 3
 
 /**
+ * At most this many of the held tracks, the ones heard last, keep their order at the very end:
+ * about a quarter hour of listening, the stretch still remembered. The rest of the held tracks
+ * shuffle, so a reshuffle doesn't replay the last listening order.
+ */
+const val RECENT_LAST = 5
+
+/**
  * Shuffles [items] so the tracks ([trackOf]) heard most recently come last: of the tracks in
  * [lastPlayed] (track id -> rank, 0 = heard last), the newest, filling up to [HELD_FRACTION] of
- * [items], go to the end, oldest first, so the one heard last plays last. Repeats of a track stay
- * together. The rest, older plays included, shuffle in front. With nothing heard, a plain shuffle.
+ * [items], are held back at the end. Of those, the few heard last ([RECENT_LAST], at most a third
+ * of the held tracks, at least one) close the list oldest first, so the one heard last plays last;
+ * the other held tracks shuffle before them. Repeats of a track stay together. The rest, older plays
+ * included, shuffle in front. With nothing heard, a plain shuffle.
  */
 fun <T> smartShuffled(
     items: List<T>,
@@ -33,5 +42,8 @@ fun <T> smartShuffled(
     }
     val heldSet = held.toSet()
     val front = items.filter { trackOf(it) !in heldSet }.shuffled(random)
-    return front + held.asReversed().flatMap { byTrack.getValue(it) }
+    val few = (held.size / 3).coerceIn(1, RECENT_LAST).coerceAtMost(held.size)
+    val older = held.drop(few).shuffled(random)
+    val recent = held.take(few).asReversed()
+    return front + (older + recent).flatMap { byTrack.getValue(it) }
 }

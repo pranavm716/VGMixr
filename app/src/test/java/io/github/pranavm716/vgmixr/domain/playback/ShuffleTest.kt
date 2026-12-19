@@ -170,7 +170,8 @@ class ShuffleTest {
             assertEquals(queued("q1"), edit.entries.subList(1, 2))
             val rest = edit.entries.drop(2).map { it.trackId }
             assertEquals((many - "t3").sorted(), rest.sorted())
-            assertEquals(heardOldestFirst - "t3", rest.takeLast(7))
+            assertEquals((heardOldestFirst - "t3").toSet(), rest.takeLast(7).toSet())
+            assertEquals(heardOldestFirst.takeLast(2), rest.takeLast(2))
         }
     }
 
@@ -180,7 +181,8 @@ class ShuffleTest {
             val ids = PlayQueue.EMPTY.playAll(many, rse, shuffle = true, Random(seed), lastPlayed)
                 .entries.map { it.trackId }
 
-            assertEquals(heardOldestFirst, ids.takeLast(8))
+            assertEquals(heardOldestFirst.toSet(), ids.takeLast(8).toSet())
+            assertEquals(heardOldestFirst.takeLast(2), ids.takeLast(2))
         }
     }
 
@@ -196,7 +198,8 @@ class ShuffleTest {
             assertEquals(listOf("z", "q1"), after.ids().take(2))
             val next = after.nextFromContext.map { it.trackId }
             assertEquals(many.sorted(), next.sorted())
-            assertEquals(heardOldestFirst, next.takeLast(8))
+            assertEquals(heardOldestFirst.toSet(), next.takeLast(8).toSet())
+            assertEquals(heardOldestFirst.takeLast(2), next.takeLast(2))
         }
     }
 

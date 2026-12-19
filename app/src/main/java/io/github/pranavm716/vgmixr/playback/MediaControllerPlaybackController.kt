@@ -25,7 +25,9 @@ import io.github.pranavm716.vgmixr.domain.playback.TryAgainResult
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
@@ -49,6 +52,7 @@ class MediaControllerPlaybackController @Inject constructor(
     private val recentPlays: RecentPlays
 ) : PlaybackController {
     private val main = ContextCompat.getMainExecutor(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<PlaybackEvent>(extraBufferCapacity = 16)
@@ -83,27 +87,40 @@ class MediaControllerPlaybackController @Inject constructor(
     }
 
     override fun playFrom(trackIds: List<String>, index: Int, context: QueueContext) =
-        withController {
-            it.apply(
-                it.queue().playFrom(
-                    trackIds,
-                    context,
-                    index,
-                    it.shuffleModeEnabled,
-                    lastPlayed = recentPlays.lastPlayed()
+        withHistory { lastPlayed ->
+            withController {
+                it.apply(
+                    it.queue().playFrom(
+                        trackIds,
+                        context,
+                        index,
+                        it.shuffleModeEnabled,
+                        lastPlayed = lastPlayed
+                    )
                 )
-            )
+            }
         }
 
-    override fun playAll(trackIds: List<String>, context: QueueContext) = withController {
-        it.apply(
-            it.queue().playAll(
-                trackIds,
-                context,
-                it.shuffleModeEnabled,
-                lastPlayed = recentPlays.lastPlayed()
-            )
-        )
+    override fun playAll(trackIds: List<String>, context: QueueContext) =
+        withHistory { lastPlayed ->
+            withController {
+                it.apply(
+                    it.queue().playAll(
+                        trackIds,
+                        context,
+                        it.shuffleModeEnabled,
+                        lastPlayed = lastPlayed
+                    )
+                )
+            }
+        }
+
+    /**
+     * Runs [block] with the recent plays once history has loaded (at once after that), so a cold
+     * start (a launcher shortcut) doesn't shuffle as if nothing was ever heard.
+     */
+    private fun withHistory(block: (Map<String, Int>) -> Unit) {
+        scope.launch { block(recentPlays.lastPlayed()) }
     }
 
     // In the service, which updates its items in place, so the playing track isn't rebuilt.
