@@ -124,7 +124,7 @@ fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
 private fun TimeLeft(sleep: SleepProgress, modifier: Modifier) {
     Text(
         shortTimeLeft(sleep.leftMs),
-        modifier.offset(y = 44.dp).wrapContentWidth(unbounded = true),
+        modifier.offset(y = 41.dp).wrapContentWidth(unbounded = true),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         style = MaterialTheme.typography.bodySmall

@@ -166,15 +166,15 @@ class TimerButtonTest {
         val before = button()
 
         timers.start(124)
-        val label = shown("124 min").getUnclippedBoundsInRoot()
+        val label = shown("124min").getUnclippedBoundsInRoot()
         assertEquals(before, button())
         assertEquals((before.left + before.right).value, (label.left + label.right).value, 1f)
 
         timers.start(1)
-        shown("60 s").assertExists()
+        shown("60s").assertExists()
 
         timers.clear()
-        shown("60 s").assertDoesNotExist()
+        shown("60s").assertDoesNotExist()
     }
 
     @Test
