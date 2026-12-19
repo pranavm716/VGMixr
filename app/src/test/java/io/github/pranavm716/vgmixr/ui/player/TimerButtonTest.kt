@@ -186,7 +186,7 @@ class TimerButtonTest {
             up()
         }
         assertEquals(
-            listOf(HapticFeedbackType.VirtualKey, HapticFeedbackType.LongPress),
+            listOf(HapticFeedbackType.SegmentTick, HapticFeedbackType.LongPress),
             haptics
         )
         assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)
