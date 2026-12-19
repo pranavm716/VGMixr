@@ -14,6 +14,7 @@ import io.github.pranavm716.vgmixr.data.db.ImportStateDao
 import io.github.pranavm716.vgmixr.data.diagnostics.BrokenMarksMirror
 import io.github.pranavm716.vgmixr.data.diagnostics.FileDiagnostics
 import io.github.pranavm716.vgmixr.data.diagnostics.FileWrongSourceReports
+import io.github.pranavm716.vgmixr.data.settings.PrefsLengthCapSetting
 import io.github.pranavm716.vgmixr.data.settings.PrefsShuffleSetting
 import io.github.pranavm716.vgmixr.data.stream.CachingStreamResolver
 import io.github.pranavm716.vgmixr.data.stream.NewPipeStreamResolver
@@ -24,6 +25,7 @@ import io.github.pranavm716.vgmixr.domain.history.PlayHistory
 import io.github.pranavm716.vgmixr.domain.history.RecentPlays
 import io.github.pranavm716.vgmixr.domain.history.SkipHistory
 import io.github.pranavm716.vgmixr.domain.playback.BrokenSources
+import io.github.pranavm716.vgmixr.domain.playback.LengthCapSetting
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackController
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackDiagnostics
 import io.github.pranavm716.vgmixr.domain.playback.ShuffleSetting
@@ -113,6 +115,9 @@ object PlaybackModule {
 
     @Provides
     fun provideShuffleSetting(setting: PrefsShuffleSetting): ShuffleSetting = setting
+
+    @Provides
+    fun provideLengthCapSetting(setting: PrefsLengthCapSetting): LengthCapSetting = setting
 
     @Provides
     fun providePlaybackController(

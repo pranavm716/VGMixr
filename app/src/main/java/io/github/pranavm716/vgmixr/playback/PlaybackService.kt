@@ -46,6 +46,7 @@ import io.github.pranavm716.vgmixr.domain.playback.BrokenMark
 import io.github.pranavm716.vgmixr.domain.playback.BrokenSources
 import io.github.pranavm716.vgmixr.domain.playback.FailedSource
 import io.github.pranavm716.vgmixr.domain.playback.FailoverAction
+import io.github.pranavm716.vgmixr.domain.playback.LengthCapSetting
 import io.github.pranavm716.vgmixr.domain.playback.NewMark
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackDiagnostics
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
@@ -55,6 +56,7 @@ import io.github.pranavm716.vgmixr.domain.playback.QueueStore
 import io.github.pranavm716.vgmixr.domain.playback.ResolveFailure
 import io.github.pranavm716.vgmixr.domain.playback.SavedQueue
 import io.github.pranavm716.vgmixr.domain.playback.ShuffleSetting
+import io.github.pranavm716.vgmixr.domain.playback.SleepTimers
 import io.github.pranavm716.vgmixr.domain.playback.SourceFailure
 import io.github.pranavm716.vgmixr.domain.playback.leftCatalog
 import io.github.pranavm716.vgmixr.domain.playback.nextSource
@@ -113,6 +115,12 @@ class PlaybackService : MediaSessionService() {
 
     @Inject
     lateinit var shuffleSetting: ShuffleSetting
+
+    @Inject
+    lateinit var lengthCap: LengthCapSetting
+
+    @Inject
+    lateinit var sleepTimers: SleepTimers
 
     @Inject
     lateinit var recentPlays: RecentPlays
@@ -243,6 +251,7 @@ class PlaybackService : MediaSessionService() {
             }
         }
         player.addListener(PlayRecording(player, nextPresses))
+        player.addListener(TimedEnding(player, lengthCap, sleepTimers, scope, diagnostics))
         player.addListener(QueueSaving())
         // The queue Android killed the app with comes back, paused where it was; a tap that got in
         // first wins.
