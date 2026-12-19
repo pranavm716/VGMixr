@@ -7,7 +7,6 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /** What a drag on the timer button sets: up and down the length cap, sideways the sleep timer. */
 enum class TimerAxis { CAP, SLEEP }
@@ -54,7 +53,10 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     var dial: TimerDial? = null
         private set
 
-    /** Where the dial's bar is: along its axis it follows the finger, between the ticks too. */
+    /**
+     * Where the dial's bar is: along its axis it follows the finger, between the ticks too. The
+     * sleep timer's jumps between the start and the first tick (or Off): nothing lies between.
+     */
     var at = 0f
         private set
 
@@ -95,9 +97,9 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     /** The finger is now [dx], [dy] from where it landed. Returns the vibration this calls for. */
     fun moveTo(dx: Float, dy: Float): TimerPulse? {
         val axis = axis ?: pickAxis(dx, dy)?.also { axis = it } ?: return null
-        at = barAt(axis, dx, dy)
         val before = dial
         val picked = pick(axis, dx, dy, before)
+        at = barAt(axis, dx, dy, picked)
         dial = TimerDial(axis, picked)
         return when (picked) {
             before?.picked -> null
@@ -131,11 +133,15 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
         }
     }
 
-    private fun barAt(axis: TimerAxis, dx: Float, dy: Float): Float = when (axis) {
+    private fun barAt(axis: TimerAxis, dx: Float, dy: Float, picked: Int?): Float = when (axis) {
         TimerAxis.CAP ->
             dy.coerceIn(capAt(cap, LengthCap.LENGTHS.last()), capAt(cap, LengthCap.LENGTHS.first()))
 
-        TimerAxis.SLEEP -> dx.coerceIn(-SLEEP_LAST, if (sleepRuns) OFF_AT else 0f)
+        TimerAxis.SLEEP -> when (picked) {
+            null -> 0f
+            0 -> OFF_AT
+            else -> dx.coerceIn(-SLEEP_LAST, -SLEEP_FIRST)
+        }
     }
 
     /**
@@ -150,10 +156,9 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     }
 
     private fun pickCap(dy: Float): Int? {
-        if (abs(dy) < STAY) return null
-        val steps = max(1, ((abs(dy) - CAP_FIRST) / CAP_STEP).roundToInt() + 1)
+        val steps = (-dy / CAP_STEP).roundToInt()
         // Past the dial's end from its last length there is nothing to pick.
-        return cap.stepped(-sign(dy).toInt() * steps).takeIf { it != cap.seconds }
+        return cap.stepped(steps).takeIf { it != cap.seconds }
     }
 
     private fun pickSleep(dx: Float): Int? = when {
@@ -253,13 +258,7 @@ fun shortTimeLeft(ms: Long): String {
 /** Where the cap of [seconds] sits on the dial of [cap]. */
 private fun capAt(cap: LengthCap, seconds: Int): Float {
     val steps = LengthCap.LENGTHS.indexOf(seconds) - LengthCap.LENGTHS.indexOf(cap.seconds)
-    return if (steps ==
-        0
-    ) {
-        0f
-    } else {
-        -sign(steps.toFloat()) * (CAP_FIRST + (abs(steps) - 1) * CAP_STEP)
-    }
+    return -steps * CAP_STEP
 }
 
 /** Where [minutes] sit on the sleep timer's dial; 0 is Off. */
@@ -283,8 +282,8 @@ private val ExtendScale = SleepScale(1, 30, 220f / 29, setOf(1, 5, 10, 15, 20, 2
 
 private fun sleepScale(sleepRuns: Boolean) = if (sleepRuns) ExtendScale else SetScale
 
-// A drag's first 10 dp pick its axis, unless a hold did. Closer than 12 dp to the start, letting go
-// changes nothing.
+// A drag's first 10 dp pick its axis, unless a hold did. Closer than 12 dp to the start, a
+// drag left changes nothing.
 private const val AXIS_SLOP = 10f
 private const val STAY = 12f
 
@@ -301,8 +300,8 @@ private const val GLOW_REACH = 14f
 const val CAP_TICK_MAX = 24f
 const val SLEEP_TICK_MAX = 20f
 
-private const val CAP_FIRST = 20f
-private const val CAP_STEP = 10f
+// The whole dial is 140 dp, whatever the current cap.
+private val CAP_STEP = 140f / (LengthCap.LENGTHS.size - 1)
 private const val SLEEP_FIRST = 24f
 private const val SLEEP_LAST = 244f
 private const val OFF_AT = 16f

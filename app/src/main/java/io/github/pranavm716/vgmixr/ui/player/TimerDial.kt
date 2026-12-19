@@ -60,9 +60,10 @@ import kotlin.math.abs
  * The timer button's dial, over the lower part of now playing while the button is dragged or held:
  * ticks along the drag around the button, and a bubble naming what is being set and its value. It
  * only shows; the touch stays with [TimerButton]. An accent bar and the bubble glide with the finger
- * while the value moves in steps, and the ticks near the bar take its color. It opens with the ticks
- * growing in from the button outward, each in its place, so the finger's aim never moves; let go,
- * the bar slides onto the picked tick as the dial fades.
+ * (from the start to the sleep timer's first tick they jump) while the value moves in steps, and the
+ * ticks near the bar take its color. It opens with the ticks growing in from the button outward,
+ * each in its place, so the finger's aim never moves; let go, the bar slides onto the picked tick as
+ * the dial fades.
  */
 @Composable
 fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
