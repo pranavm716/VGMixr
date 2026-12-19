@@ -24,10 +24,10 @@ class LengthCapTest {
     }
 
     @Test
-    fun `a track ending within 30 s of the cap plays out`() {
+    fun `a track ending within 20 s of the cap plays out`() {
         assertEquals(null, cap.endMs(0, 120_000))
-        assertEquals(null, cap.endMs(0, 210_000))
-        assertEquals(180_000L, cap.endMs(0, 210_001))
+        assertEquals(null, cap.endMs(0, 200_000))
+        assertEquals(180_000L, cap.endMs(0, 200_001))
     }
 
     @Test

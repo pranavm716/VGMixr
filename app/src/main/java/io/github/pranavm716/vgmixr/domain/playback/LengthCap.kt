@@ -36,7 +36,7 @@ data class LengthCap(val on: Boolean = false, val seconds: Int = DEFAULT_SECONDS
         val LENGTHS: List<Int> = (60..420 step 30).toList()
 
         // A track with no more than this left at the cap plays to its end.
-        private const val PLAY_OUT_MS = 30_000L
+        private const val PLAY_OUT_MS = 20_000L
     }
 }
 
