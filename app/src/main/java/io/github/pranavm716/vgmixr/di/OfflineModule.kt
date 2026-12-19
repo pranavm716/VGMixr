@@ -38,6 +38,7 @@ import io.github.pranavm716.vgmixr.domain.playlist.PlaylistRepository
 import io.github.pranavm716.vgmixr.domain.settings.SortSettings
 import io.github.pranavm716.vgmixr.playback.ChunkedDataSource
 import io.github.pranavm716.vgmixr.playback.MediaDownloader
+import io.github.pranavm716.vgmixr.playback.RefusedUrlDataSource
 import io.github.pranavm716.vgmixr.playback.StreamUriResolver
 import java.time.Clock
 import java.util.concurrent.Executors
@@ -82,7 +83,8 @@ object OfflineModule {
         diagnostics: PlaybackDiagnostics,
         clock: Clock
     ): DownloadManager {
-        val paced = PacedStreamResolver(resolver, LookupPacer()) { clock.instant() }
+        val paced =
+            PacedStreamResolver(resolver, LookupPacer(), resolver::cached) { clock.instant() }
         val streams = ResolvingDataSource.Factory(
             // In byte ranges: YouTube slows open-ended requests to playback speed.
             ChunkedDataSource.Factory(
@@ -94,7 +96,7 @@ object OfflineModule {
             context,
             database,
             cache,
-            streams,
+            RefusedUrlDataSource.Factory(streams, resolver::forget),
             Executors.newSingleThreadExecutor()
         ).apply { maxParallelDownloads = 1 }
     }

@@ -44,6 +44,20 @@ class CachingStreamResolverTest {
     }
 
     @Test
+    fun `a known URL can be had without a lookup, until it is forgotten or an hour old`() =
+        runTest {
+            assertEquals(null, resolver.cached("aaa"))
+            resolver.resolve("aaa")
+            assertEquals(resolved, resolver.cached("aaa"))
+            resolver.forget("aaa")
+            assertEquals(null, resolver.cached("aaa"))
+
+            resolver.resolve("aaa")
+            clock.now += Duration.ofMinutes(61)
+            assertEquals(null, resolver.cached("aaa"))
+        }
+
+    @Test
     fun `each video is resolved on its own`() = runTest {
         resolver.resolve("aaa")
         resolver.resolve("bbb")

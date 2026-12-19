@@ -37,6 +37,22 @@ class PacedStreamResolverTest {
     }
 
     @Test
+    fun `a URL already known neither waits nor counts as a lookup`() = runTest {
+        val known = StreamResolution.Resolved("https://known", "audio/webm", 160)
+        val found = StreamResolution.Resolved("https://x", "audio/webm", 160)
+        val resolver = PacedStreamResolver(
+            FakeResolver(found),
+            LookupPacer(gap = Duration.ofSeconds(6), hourlyCap = 1),
+            cached = { if (it == "known") known else null }
+        ) { Instant.ofEpochMilli(currentTime) }
+
+        repeat(5) { assertEquals(known, resolver.resolve("known")) }
+        assertEquals(found, resolver.resolve("a"))
+
+        assertEquals(0, currentTime)
+    }
+
+    @Test
     fun `a bot check holds the next lookup for the pause`() = runTest {
         val upstream = FakeResolver(StreamResolution.Failed(ResolveFailure.BOT_CHECK))
         val resolver = paced(upstream)
