@@ -30,7 +30,8 @@ class SmartShuffleTest {
             val order = shuffled(tracks, ranks("t5", "t9", "t2"), seed)
 
             assertEquals(tracks.sorted(), order.sorted())
-            assertEquals(listOf("t2", "t9", "t5"), order.takeLast(3))
+            assertEquals(setOf("t2", "t9", "t5"), order.takeLast(3).toSet())
+            assertEquals("t5", order.last())
         }
     }
 
@@ -42,7 +43,8 @@ class SmartShuffleTest {
             val order = shuffled(tracks, ranks(*newestFirst), seed)
 
             assertEquals(tracks.drop(20).toSet(), order.take(10).toSet())
-            assertEquals(tracks.take(20).reversed(), order.drop(10))
+            assertEquals(tracks.take(20).toSet(), order.drop(10).toSet())
+            assertEquals(listOf("t5", "t4", "t3", "t2", "t1"), order.takeLast(5))
         }
     }
 
@@ -75,5 +77,28 @@ class SmartShuffleTest {
 
             assertEquals(listOf("a", "a"), order.takeLast(2))
         }
+    }
+
+    @Test
+    fun `held tracks beyond the few heard last are shuffled`() {
+        val newestFirst = tracks.toTypedArray()
+        val middles = (0 until 20).map { seed ->
+            val order = shuffled(tracks, ranks(*newestFirst), seed)
+            assertEquals(tracks.subList(5, 20).toSet(), order.subList(10, 25).toSet())
+            order.subList(10, 25)
+        }.toSet()
+
+        assertTrue(middles.size > 1)
+    }
+
+    @Test
+    fun `a small held block fixes only the track heard last`() {
+        val endings = (0 until 20).map { seed ->
+            val order = shuffled(tracks, ranks("t5", "t9", "t2"), seed)
+            assertEquals("t5", order.last())
+            order.takeLast(3)
+        }.toSet()
+
+        assertTrue(endings.size > 1)
     }
 }
