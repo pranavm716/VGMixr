@@ -200,6 +200,7 @@ class MediaControllerPlaybackController @Inject constructor(
         _state.value = PlaybackState(
             queue = controller.queue(),
             trackId = controller.currentMediaItem?.mediaId,
+            stream = controller.currentMediaItem?.stream,
             isPlaying = controller.isPlaying,
             isLoading = controller.playWhenReady &&
                 controller.playbackState == Player.STATE_BUFFERING,

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -69,8 +70,9 @@ import kotlin.math.roundToInt
 
 /**
  * Now playing's header, as Spotify's: a chevron that closes the sheet, and "Playing from" over
- * where the track plays from; tapping that opens the family or playlist. As tall as the mini
- * player, which cross-fades into it at the top of the sheet.
+ * where the track plays from; tapping that opens the family or playlist. The arrow at the end opens
+ * the playing video on YouTube. As tall as the mini player, which cross-fades into it at the top of
+ * the sheet.
  */
 @Composable
 fun NowPlayingHeader(
@@ -79,7 +81,10 @@ fun NowPlayingHeader(
     viewModel: NowPlayingViewModel = hiltViewModel()
 ) {
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
-    val playingFrom = (state as? NowPlayingUiState.Visible)?.playingFrom
+    val visible = state as? NowPlayingUiState.Visible
+    val playingFrom = visible?.playingFrom
+    val youtubeUrl = visible?.youtubeUrl
+    val uriHandler = LocalUriHandler.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -113,8 +118,17 @@ fun NowPlayingHeader(
                 PlayingFromText(playingFrom)
             }
         }
-        // Balances the chevron, so the context sits in the middle.
-        Spacer(Modifier.width(48.dp))
+        // As wide as the chevron, also when empty, so the context sits in the middle.
+        if (youtubeUrl != null) {
+            IconButton(onClick = { uriHandler.openUri(youtubeUrl) }) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_outward),
+                    contentDescription = stringResource(R.string.open_on_youtube)
+                )
+            }
+        } else {
+            Spacer(Modifier.width(48.dp))
+        }
     }
 }
 

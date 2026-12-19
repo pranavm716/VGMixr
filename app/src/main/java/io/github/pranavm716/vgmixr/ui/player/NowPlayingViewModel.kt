@@ -11,6 +11,8 @@ import io.github.pranavm716.vgmixr.domain.playback.PlaybackState
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
 import io.github.pranavm716.vgmixr.domain.playback.homeContext
 import io.github.pranavm716.vgmixr.domain.playback.mixPlaylistOf
+import io.github.pranavm716.vgmixr.domain.playback.playableStreams
+import io.github.pranavm716.vgmixr.domain.playback.youtubeUrl
 import io.github.pranavm716.vgmixr.domain.playlist.PlaylistRepository
 import io.github.pranavm716.vgmixr.domain.playlist.PlaylistSummary
 import io.github.pranavm716.vgmixr.domain.report.WrongSourceReports
@@ -54,7 +56,12 @@ sealed interface NowPlayingUiState {
         val previous: NowPlayingArt? = null,
         val next: NowPlayingArt? = null,
         /** The track has a wrong-source report (step 15e); the report button shows it on. */
-        val reported: Boolean = false
+        val reported: Boolean = false,
+        /**
+         * The playing video on YouTube, or the track's first one when none plays; null for a track
+         * without a video.
+         */
+        val youtubeUrl: String? = null
     ) : NowPlayingUiState
 }
 
@@ -215,6 +222,7 @@ private fun Catalog.nowPlaying(
         isLoading = state.isLoading,
         isFavorite = track.id in favorites,
         reported = track.id in reported,
+        youtubeUrl = (state.stream ?: playableStreams(track.sources).firstOrNull())?.youtubeUrl(),
         shuffle = state.shuffle,
         previous = art(state.queue.entries.getOrNull(state.queue.current - 1)?.trackId),
         next = art(state.queue.entries.getOrNull(state.queue.current + 1)?.trackId)

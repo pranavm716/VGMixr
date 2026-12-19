@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
+import io.github.pranavm716.vgmixr.domain.model.Source
 import io.github.pranavm716.vgmixr.domain.playback.QueueContext
 import io.github.pranavm716.vgmixr.domain.playback.QueueEntry
 import io.github.pranavm716.vgmixr.domain.playback.homeContext
@@ -18,6 +19,7 @@ const val STREAM_URI_PREFIX = "vgmixr://stream/"
 const val NO_SOURCE_URI = "vgmixr://none"
 
 private const val SOURCE_INDEX = "sourceIndex"
+private const val VIDEO_ID = "videoId"
 private const val CONTEXT = "context"
 private const val RETRIED = "retried"
 private const val LIST_INDEX = "listIndex"
@@ -56,6 +58,7 @@ fun trackMediaItem(
                 .setExtras(
                     Bundle().apply {
                         putInt(SOURCE_INDEX, sourceIndex)
+                        putString(VIDEO_ID, source?.videoId)
                         putBoolean(RETRIED, retried)
                     }
                 )
@@ -66,6 +69,19 @@ fun trackMediaItem(
 
 /** Which of its track's playable sources this item plays. */
 val MediaItem.sourceIndex: Int get() = mediaMetadata.extras?.getInt(SOURCE_INDEX) ?: 0
+
+/**
+ * The stream this item plays; null when it has no source. Read from what crosses from session to
+ * controller (the URI does not), so the app knows the video even once the catalog has another.
+ */
+val MediaItem.stream: Source.Stream?
+    get() = mediaMetadata.extras?.getString(VIDEO_ID)?.let { videoId ->
+        Source.Stream(
+            videoId,
+            clippingConfiguration.startPositionMs,
+            clippingConfiguration.endPositionMs.takeIf { it != C.TIME_END_OF_SOURCE }
+        )
+    }
 
 /** Whether this item is the retry of a source the stream server refused. */
 val MediaItem.retried: Boolean get() = mediaMetadata.extras?.getBoolean(RETRIED) ?: false
