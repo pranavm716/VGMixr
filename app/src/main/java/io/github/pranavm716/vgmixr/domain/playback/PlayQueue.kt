@@ -208,7 +208,7 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
                 QueueEdit.Insert(next, listOf(entry.copy(listIndex = null)))
             )
         }
-        return lifted + QueueEdit.Seek(next)
+        return lifted + QueueEdit.Seek(next) + removeBehind(index)
     }
 
     /**
@@ -222,16 +222,28 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
                 nextFromStart,
                 listOf(QueueEntry(entries[index].trackId, QueueContext.Queue))
             )
-        )
+        ) + removeBehind(index)
     } else {
         emptyList()
     }
 
     /** Removes upcoming entry [index], in "Next in queue" or "Next from"; played ones stay. */
     fun remove(index: Int): List<QueueEdit> = if (index in current + 1 until entries.size) {
-        listOf(QueueEdit.Remove(index, index + 1))
+        listOf(QueueEdit.Remove(index, index + 1)) + removeBehind(index)
     } else {
         emptyList()
+    }
+
+    /**
+     * Takes the copies of upcoming list track [index] before the current track out too ([shuffle]
+     * leaves them there), once it has left "Next from": the next flip of shuffle would bring it back
+     * from them. Last first, so earlier indices hold.
+     */
+    private fun removeBehind(index: Int): List<QueueEdit> {
+        val place = entries[index].listIndex ?: return emptyList()
+        return (0 until current).filter { entries[it].listIndex == place }
+            .sortedDescending()
+            .map { QueueEdit.Remove(it, it + 1) }
     }
 
     /**

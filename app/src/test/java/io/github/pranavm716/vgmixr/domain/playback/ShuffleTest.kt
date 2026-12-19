@@ -173,6 +173,54 @@ class ShuffleTest {
         assertEquals(listOf("a", "b", "c", "d", "f"), after.ids())
     }
 
+    // a..f in order with c playing, then shuffled: a and b wait behind and are in "Next from" too.
+    private val reshuffled = PlayQueue(
+        listOf("a", "b", "c", "d", "e", "f").mapIndexed { i, id -> at(id, i) },
+        current = 2
+    ).let { it.applying(it.shuffle(Random(SEED))) }
+
+    private fun PlayQueue.upcoming(id: String) =
+        (current + 1 until entries.size).single { entries[it].trackId == id }
+
+    /** The track ids after each of a few flips of shuffle, off first. */
+    private fun PlayQueue.flipped(): List<List<String>> {
+        val off = applying(unshuffle())
+        val on = off.applying(off.shuffle(Random(SEED)))
+        return listOf(off.ids(), on.ids(), on.applying(on.unshuffle()).ids())
+    }
+
+    @Test
+    fun `a track removed from next from stays gone, though it was behind too`() {
+        val after = reshuffled.applying(reshuffled.remove(reshuffled.upcoming("a")))
+
+        assertEquals("c", after.currentId())
+        assertEquals(setOf("b", "d", "e", "f"), after.nextFromContext.map { it.trackId }.toSet())
+        after.flipped().forEach { assertTrue("$it", "a" !in it) }
+        assertEquals(listOf("b", "c", "d", "e", "f"), after.flipped().last())
+    }
+
+    @Test
+    fun `a track moved to the queue plays once, though it was behind too`() {
+        val after = reshuffled.applying(reshuffled.moveToQueue(reshuffled.upcoming("a")))
+
+        assertEquals("c", after.currentId())
+        assertEquals(queued("a"), after.upNext)
+        after.flipped().forEach { assertEquals("$it", 1, it.count { id -> id == "a" }) }
+        assertEquals(listOf("b", "c", "a", "d", "e", "f"), after.flipped().last())
+    }
+
+    @Test
+    fun `a track tapped in next from plays once, though it was behind too`() {
+        // Not the next one, which would play in its place anyway.
+        val id = reshuffled.entries.drop(reshuffled.current + 2).first {
+            it.trackId in "ab"
+        }.trackId
+        val after = reshuffled.applying(reshuffled.jumpTo(reshuffled.upcoming(id)))
+
+        assertEquals(id, after.currentId())
+        after.flipped().forEach { assertEquals("$it", 1, it.count { other -> other == id }) }
+    }
+
     @Test
     fun `queued tracks left in next from by going back are kept, first, when shuffle goes off`() {
         // q1 was queued while c played, then previous went back to b.
