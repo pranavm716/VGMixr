@@ -264,43 +264,58 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
     private val nextFromStart: Int get() = current + 1 + upNext.size
 
     /**
-     * Turning shuffle on shuffles "Next from" only; "Next in queue" and the tracks played stay as
-     * they are. The tracks heard most recently ([lastPlayed]) come last (see [smartShuffled]).
+     * Turning shuffle on makes "Next from" the whole list but the current track, shuffled: the
+     * tracks before it in the list too, or turning shuffle off and on again would lose them. "Next
+     * in queue" and the tracks behind stay as they are. The tracks heard most recently
+     * ([lastPlayed]) come last (see [smartShuffled]). If a queued track plays, the last list track
+     * that played counts as the current one.
      */
     fun shuffle(random: Random, lastPlayed: Map<String, Int> = emptyMap()): List<QueueEdit> {
-        if (nextFromContext.size < 2) return emptyList()
-        val order = smartShuffled(
-            (nextFromStart until entries.size).toList(),
-            { entries[it].trackId },
-            lastPlayed,
-            random
-        )
-        return listOf(QueueEdit.Rearrange(nextFromStart, entries.size, order))
+        val anchor = anchorAt?.let { entries[it].listIndex }
+        val rest = stranded + placeOf.filterKeys { it != anchor }.values
+        if (rest == (nextFromStart until entries.size).toList() && rest.size < 2) return emptyList()
+        val order = smartShuffled(rest, { entries[it].trackId }, lastPlayed, random)
+        return listOf(QueueEdit.Rearrange((0 until current).toList(), nextFromStart, order))
     }
 
     /**
-     * Turning shuffle off makes "Next from" the whole list after the current track, in list order,
-     * tracks that played while shuffled included. If a queued track plays, the list goes on after
-     * the last list track that played. Tracks removed from the list stay removed; tracks outside the
-     * list (queued, or played out of turn) left in "Next from" by going back past them come first.
+     * Turning shuffle off puts the list back in order around the current track, as tapping it with
+     * shuffle off would: "Next from" is the list after it, tracks that played while shuffled
+     * included, and the list before it waits behind for "previous" (and for [shuffle]). If a queued
+     * track plays, the list goes on after the last list track that played. Tracks removed from the
+     * list stay removed; tracks outside the list (queued, or played out of turn) left in "Next from"
+     * by going back past them come first, and those that played go behind the list.
      */
     fun unshuffle(): List<QueueEdit> {
-        val anchor = entries.take(current + 1).lastOrNull { it.listIndex != null }?.listIndex
-            ?: return emptyList()
-        // Each list position once, at its last place in the queue (the upcoming copy if any).
-        val placeOf = entries.withIndex()
-            .mapNotNull { (i, entry) -> entry.listIndex?.let { it to i } }
-            .toMap()
-        // Tracks outside the list left in "Next from" (by going back past them) stay, ahead of it.
-        val stranded = (nextFromStart until entries.size).filter { entries[it].listIndex == null }
-        val order = stranded + placeOf.filterKeys { it > anchor }.toSortedMap().values
-        val unchanged = order == (nextFromStart until entries.size).toList()
+        val anchorAt = anchorAt ?: return emptyList()
+        val anchor = entries[anchorAt].listIndex ?: return emptyList()
+        val before = (0 until anchorAt).filter { entries[it].listIndex == null } +
+            placeOf.filterKeys { it < anchor }.values +
+            (anchorAt until current)
+        val after = stranded + placeOf.filterKeys { it > anchor }.values
+        val unchanged = before == (0 until current).toList() &&
+            after == (nextFromStart until entries.size).toList()
         return if (unchanged) {
             emptyList()
         } else {
-            listOf(QueueEdit.Rearrange(nextFromStart, entries.size, order))
+            listOf(QueueEdit.Rearrange(before, nextFromStart, after))
         }
     }
+
+    /** Where the last list track played is, the current one included; null if none. */
+    private val anchorAt: Int?
+        get() = entries.take(current + 1).indexOfLast { it.listIndex != null }.takeIf { it >= 0 }
+
+    /** Each list position in order, with where its track is: its last copy, the upcoming one if any. */
+    private val placeOf: Map<Int, Int>
+        get() = entries.withIndex()
+            .mapNotNull { (i, entry) -> entry.listIndex?.let { it to i } }
+            .toMap()
+            .toSortedMap()
+
+    /** Tracks outside the list left in "Next from" by going back past them. */
+    private val stranded: List<Int>
+        get() = (nextFromStart until entries.size).filter { entries[it].listIndex == null }
 
     /** The collection playing: the context of the last list track played, if any. */
     val playingContext: QueueContext?
@@ -309,9 +324,10 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
     /**
      * The collection tapped in [context] was sorted anew into [trackIds]. If it is the one playing
      * (the context of the last list track played), its entries take their new list positions, so
-     * turning shuffle off later follows the new order. With [shuffle] off, "Next from" becomes
-     * every track after the current one in the new order, except those played out of turn from the
-     * queue screen; with it on, the shuffled order stays. Queued tracks are untouched.
+     * turning shuffle off later follows the new order. With [shuffle] off, the whole list takes the
+     * new order around the current track, so "Next from" is every track after it and the rest wait
+     * behind, except those played out of turn from the queue screen; with it on, the shuffled order
+     * stays. Queued tracks are untouched.
      */
     fun resort(context: QueueContext, trackIds: List<String>, shuffle: Boolean): List<QueueEdit> {
         if (playingContext != context) return emptyList()
@@ -326,25 +342,37 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
         }
         if (shuffle) return relist
         val relisted = applying(relist)
-        val anchor = relisted.entries.take(current + 1).lastOrNull { it.listIndex != null }
-            ?.listIndex ?: return relist
+        val anchorAt = relisted.anchorAt ?: return relist
+        val anchor = relisted.entries[anchorAt].listIndex ?: return relist
         // The whole rest of the list, not only the tracks the queue still holds, but without those
-        // played out of turn; tracks outside the list left in "Next from" (by going back past them)
-        // stay, ahead of it.
+        // played out of turn. Tracks outside the list stay, as in [unshuffle].
         val start = nextFromStart
-        val stranded = entries.drop(start).filter { it.listIndex == null }
         val playedOutOfTurn = entries.filter { it.context == context && it.listIndex == null }
             .mapTo(mutableSetOf()) { it.trackId }
-        val rest = trackIds.withIndex().drop(anchor + 1)
-            .filter { (_, id) -> id !in playedOutOfTurn }
+        val (before, after) = trackIds.withIndex()
+            .filter { (i, id) -> i != anchor && id !in playedOutOfTurn }
             .map { (i, id) -> QueueEntry(id, context, i) }
-        val next = stranded + rest
-        if (next == relisted.entries.drop(start)) return relist
-        return relist + buildList<QueueEdit> {
-            if (start < entries.size) add(QueueEdit.Remove(start, entries.size))
-            if (next.isNotEmpty()) add(QueueEdit.Insert(start, next))
-        }
+            .partition { it.listIndex != null && it.listIndex < anchor }
+        // "Next from" first, so the places before the current track still hold.
+        return relist +
+            relisted.replacing(start, entries.size, stranded.map(entries::get) + after) +
+            relisted.replacing(
+                0,
+                anchorAt,
+                relisted.entries.take(anchorAt).filter { it.listIndex == null } + before
+            )
     }
+
+    /** Makes entries [from] until [to] the [wanted] ones; nothing if they already are. */
+    private fun replacing(from: Int, to: Int, wanted: List<QueueEntry>): List<QueueEdit> =
+        if (entries.subList(from, to) == wanted) {
+            emptyList()
+        } else {
+            buildList {
+                if (from < to) add(QueueEdit.Remove(from, to))
+                if (wanted.isNotEmpty()) add(QueueEdit.Insert(from, wanted))
+            }
+        }
 
     /** The queue after [edits], applied in order as the player applies them. */
     fun applying(edits: List<QueueEdit>): PlayQueue = edits.fold(this) { queue, edit ->
@@ -371,8 +399,9 @@ data class PlayQueue(val entries: List<QueueEntry>, val current: Int) {
             is QueueEdit.Remove -> marked.take(edit.from) + marked.drop(edit.to)
 
             is QueueEdit.Rearrange ->
-                marked.take(edit.from) + edit.sourceIndices.map { entries[it] to false } +
-                    marked.drop(edit.to)
+                edit.before.map { entries[it] to false } +
+                    marked.subList(current, edit.from) +
+                    edit.after.map { entries[it] to false }
 
             is QueueEdit.Move -> {
                 val moving = marked.subList(edit.from, edit.to)
@@ -411,10 +440,11 @@ sealed interface QueueEdit {
     data class Remove(val from: Int, val to: Int) : QueueEdit
 
     /**
-     * Replace entries [from] until [to] with the entries now at [sourceIndices], which may repeat
-     * ones elsewhere in the queue. The player reuses its own items for them.
+     * Replace what is before the current entry with the entries now at [before], and what is from
+     * [from] on with those now at [after]; the current entry and those between stay. An entry may be
+     * repeated or left out. The player reuses its own items for them.
      */
-    data class Rearrange(val from: Int, val to: Int, val sourceIndices: List<Int>) : QueueEdit
+    data class Rearrange(val before: List<Int>, val from: Int, val after: List<Int>) : QueueEdit
 
     /**
      * Give each entry its new place in its list, one [listIndices] item per entry (null for a

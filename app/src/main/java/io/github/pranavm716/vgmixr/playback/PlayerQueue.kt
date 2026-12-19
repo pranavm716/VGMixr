@@ -65,8 +65,13 @@ fun Player.apply(edit: QueueEdit) {
 
         is QueueEdit.Remove -> removeMediaItems(edit.from, edit.to)
 
-        is QueueEdit.Rearrange ->
-            replaceMediaItems(edit.from, edit.to, edit.sourceIndices.map(::getMediaItemAt))
+        is QueueEdit.Rearrange -> {
+            val current = currentMediaItemIndex
+            val before = edit.before.map(::getMediaItemAt)
+            val after = edit.after.map(::getMediaItemAt)
+            replaceMediaItems(edit.from, mediaItemCount, after)
+            if (edit.before != (0 until current).toList()) replaceMediaItems(0, current, before)
+        }
 
         // Only the list positions change; the items keep their streams and keep playing.
         is QueueEdit.Relist -> edit.listIndices.forEachIndexed { i, listIndex ->
