@@ -4,10 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -112,7 +115,20 @@ fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
         contentAlignment = Alignment.Center
     ) {
         TimerIcon(cap.on, sleep)
+        sleep?.let { TimeLeft(it, Modifier.align(Alignment.TopCenter)) }
     }
+}
+
+/** The sleep timer's time left, just under the icon; drawn past the button, so it moves nothing. */
+@Composable
+private fun TimeLeft(sleep: SleepProgress, modifier: Modifier) {
+    Text(
+        shortTimeLeft(sleep.leftMs),
+        modifier.offset(y = 44.dp).wrapContentWidth(unbounded = true),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        style = MaterialTheme.typography.bodySmall
+    )
 }
 
 private val TimerPulse.feedback: HapticFeedbackType

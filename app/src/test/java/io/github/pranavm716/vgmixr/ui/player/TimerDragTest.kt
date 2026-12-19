@@ -237,4 +237,15 @@ class TimerDragTest {
         assertEquals("01:28:24", formatTimeLeft(5_304_000))
         assertEquals("00:00", formatTimeLeft(0))
     }
+
+    @Test
+    fun `in short the time left is whole minutes, and seconds in the last one`() {
+        assertEquals("124 min", shortTimeLeft(7_435_000))
+        assertEquals("24 min", shortTimeLeft(1_440_000))
+        assertEquals("24 min", shortTimeLeft(1_380_001))
+        assertEquals("2 min", shortTimeLeft(60_001))
+        assertEquals("60 s", shortTimeLeft(60_000))
+        assertEquals("42 s", shortTimeLeft(41_001))
+        assertEquals("1 s", shortTimeLeft(1))
+    }
 }

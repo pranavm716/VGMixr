@@ -239,6 +239,12 @@ fun formatTimeLeft(ms: Long): String {
     return if (hours > 0) "%02d:%s".format(hours, rest) else rest
 }
 
+/** The time left on a sleep timer in whole minutes, or in seconds in the last one; a begun one counts. */
+fun shortTimeLeft(ms: Long): String {
+    val seconds = ceil(ms / 1000.0).toLong()
+    return if (seconds > 60) "${ceil(seconds / 60.0).toLong()} min" else "$seconds s"
+}
+
 /** Where the cap of [seconds] sits on the dial of [cap]. */
 private fun capAt(cap: LengthCap, seconds: Int): Float {
     val steps = LengthCap.LENGTHS.indexOf(seconds) - LengthCap.LENGTHS.indexOf(cap.seconds)

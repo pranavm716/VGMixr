@@ -159,6 +159,25 @@ class TimerButtonTest {
     }
 
     @Test
+    fun `the time left shows under the button while a sleep timer runs, moving nothing`() {
+        fun shown(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
+        fun button() = compose.onNodeWithContentDescription("Timer", substring = true)
+            .getUnclippedBoundsInRoot()
+        val before = button()
+
+        timers.start(124)
+        val label = shown("124 min").getUnclippedBoundsInRoot()
+        assertEquals(before, button())
+        assertEquals((before.left + before.right).value, (label.left + label.right).value, 1f)
+
+        timers.start(1)
+        shown("60 s").assertExists()
+
+        timers.clear()
+        shown("60 s").assertDoesNotExist()
+    }
+
+    @Test
     fun `holding still opens the dial, and letting go changes nothing`() {
         touch {
             down(center)
