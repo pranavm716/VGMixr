@@ -43,6 +43,9 @@ class TimedEndingTest {
         private var track = 0
         private lateinit var listener: TimedEnding
 
+        /** Where the session says the player is. */
+        val shownPosition: Long get() = CappedEnd(player, listener::restsAtMs).currentPosition
+
         private val position: Long get() = from + if (playing) scope.currentTime - since else 0
 
         private val player: Player = mockk {
@@ -141,6 +144,28 @@ class TimedEndingTest {
         pass(180_000)
         assertEquals(listOf("seek $DURATION"), player.calls)
         assertEquals(1f, player.volume)
+    }
+
+    @Test
+    fun `a queue ended by the cap shows its last track at the cap, not at its end`() =
+        playing(tracks = 1) { player ->
+            pass(100_000)
+            assertEquals(100_000, player.shownPosition)
+            pass(80_000)
+            assertEquals(180_000, player.shownPosition)
+            // The cap changed since: the track still ended where it did.
+            cap.set(LengthCap(on = false, seconds = 60))
+            runCurrent()
+            assertEquals(180_000, player.shownPosition)
+        }
+
+    @Test
+    fun `played again past the cap, it ends at its own end`() = playing(tracks = 1) { player ->
+        pass(180_000)
+        player.seek(200_000)
+        assertEquals(200_000, player.shownPosition)
+        pass(100_000)
+        assertEquals(DURATION, player.shownPosition)
     }
 
     @Test

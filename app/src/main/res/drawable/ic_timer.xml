@@ -1,0 +1,14 @@
+<!-- Material Symbols "timer", in the parts TimerIcon draws. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M360,40L600,40L600,120L360,120ZM440,320L520,320L520,560L440,560ZM706,238L762,182L818,238L762,294Z"/>
+  <path
+      android:strokeColor="@android:color/white"
+      android:strokeWidth="80"
+      android:pathData="M480,200A320,320 0,1 1,480 840A320,320 0,1 1,480 200Z"/>
+</vector>
