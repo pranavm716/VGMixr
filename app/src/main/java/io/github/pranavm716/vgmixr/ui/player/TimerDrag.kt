@@ -206,7 +206,7 @@ fun capTicks(cap: LengthCap): List<DialTick> = LengthCap.LENGTHS.map { seconds -
             else -> 8f
         },
         kind = if (isCurrent) TickKind.CURRENT else TickKind.PLAIN,
-        label = if (wholeMinute || isCurrent) formatTime(seconds * 1000L) else null
+        label = if (wholeMinute) formatTime(seconds * 1000L) else null
     )
 }
 

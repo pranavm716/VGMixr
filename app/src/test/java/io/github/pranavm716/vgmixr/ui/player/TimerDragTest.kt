@@ -247,6 +247,10 @@ class TimerDragTest {
         assertEquals(DialTick(-2 * step, 14f, TickKind.PLAIN, "4:00"), ticks[6])
         assertEquals(DialTick(4 * step, 14f, TickKind.PLAIN, "1:00"), ticks.first())
 
+        // So is a current cap between two minutes: its label would crowd theirs.
+        val between = capTicks(LengthCap(on = true, seconds = 270))
+        assertEquals(DialTick(0f, 24f, TickKind.CURRENT, null), between.single { it.at == 0f })
+
         val longest = capTicks(LengthCap(on = true, seconds = 420))
         assertEquals(140f, longest.first().at, 0.01f)
     }
