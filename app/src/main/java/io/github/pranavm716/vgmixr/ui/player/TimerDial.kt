@@ -77,7 +77,7 @@ fun TimerDialOverlay(state: TimerButtonState, viewModel: NowPlayingViewModel) {
     val visible by remember { derivedStateOf { state.dial != null || alpha.value > 0f } }
     val shown = last.value
     if (!visible || shown == null) return
-    DialContent(state, shown, { alpha.value }) { TimerIcon(state.iconCapOn(cap), sleep) }
+    DialContent(state, shown, { alpha.value }) { TimerIcon(cap.on, sleep) }
 }
 
 /** A dial with the cap and sleep timer it was drawn for. */
@@ -200,11 +200,8 @@ private fun caption(dial: TimerDial, sleep: SleepProgress?): String {
 private fun value(dial: TimerDial, cap: LengthCap, sleep: SleepProgress?): String {
     val picked = dial.picked
     return when {
-        dial.axis == TimerAxis.CAP -> if (picked != null || cap.on) {
-            formatTime((picked ?: cap.seconds) * 1000L)
-        } else {
-            stringResource(R.string.timer_off)
-        }
+        // Also while the cap is off: the icon shows that.
+        dial.axis == TimerAxis.CAP -> formatTime((picked ?: cap.seconds) * 1000L)
 
         picked == 0 -> stringResource(R.string.timer_off)
 

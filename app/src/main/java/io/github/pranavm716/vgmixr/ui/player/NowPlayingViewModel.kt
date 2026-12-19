@@ -195,7 +195,7 @@ class NowPlayingViewModel @Inject constructor(
     /** A tap or drag on the timer button let go. */
     fun onTimer(command: TimerCommand) = when (command) {
         TimerCommand.ToggleCap -> lengthCap.set(cap.value.copy(on = !cap.value.on))
-        is TimerCommand.SetCap -> lengthCap.set(LengthCap(on = true, command.seconds))
+        is TimerCommand.SetCap -> lengthCap.set(cap.value.copy(seconds = command.seconds))
         is TimerCommand.StartSleep -> sleepTimers.start(command.minutes)
         is TimerCommand.ExtendSleep -> sleepTimers.extend(command.minutes)
         TimerCommand.CancelSleep -> sleepTimers.clear()

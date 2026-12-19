@@ -112,7 +112,8 @@ class TimerButtonTest {
         compose.onNodeWithText("2:30").assertExists()
 
         touch { up() }
-        assertEquals(LengthCap(on = true, seconds = 150), cap.cap.value)
+        // Only a tap turns it on.
+        assertEquals(LengthCap(on = false, seconds = 150), cap.cap.value)
         assertEquals(1f, sheet.expansion)
         compose.onNodeWithText("Length cap").assertDoesNotExist()
     }
@@ -148,7 +149,9 @@ class TimerButtonTest {
         }
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("Length cap").assertExists()
-        compose.onNodeWithText("Off").assertExists()
+        // The length it has, also while it is off.
+        compose.onNodeWithText("3:00").assertExists()
+        compose.onNodeWithText("Off").assertDoesNotExist()
 
         touch { up() }
         assertEquals(LengthCap(on = false, seconds = 180), cap.cap.value)

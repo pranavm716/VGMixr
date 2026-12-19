@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pranavm716.vgmixr.R
-import io.github.pranavm716.vgmixr.domain.playback.LengthCap
 import io.github.pranavm716.vgmixr.domain.playback.PlaybackProgress
 import io.github.pranavm716.vgmixr.ui.components.ART_ASPECT
 import io.github.pranavm716.vgmixr.ui.components.ArtTile
@@ -354,7 +353,7 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
     val cap = viewModel.cap.collectAsStateWithLifecycle().value
     // Where the length cap ends this track; while the cap is dragged, where the new one would.
     val picked = timer.dial?.takeIf { it.axis == TimerAxis.CAP }?.picked
-    val mark = (if (picked != null) LengthCap(on = true, picked) else cap).markAt(duration)
+    val mark = cap.copy(seconds = picked ?: cap.seconds).markAt(duration)
     val markColor = LocalContentColor.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TimeText(formatTime(if (duration != null) (fraction * duration).toLong() else 0))

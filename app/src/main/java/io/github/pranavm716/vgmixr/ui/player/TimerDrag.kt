@@ -21,6 +21,7 @@ data class TimerDial(val axis: TimerAxis, val picked: Int?)
 sealed interface TimerCommand {
     data object ToggleCap : TimerCommand
 
+    /** Changes the length only: the cap stays on or off. */
     data class SetCap(val seconds: Int) : TimerCommand
 
     data class StartSleep(val minutes: Int) : TimerCommand

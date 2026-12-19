@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pranavm716.vgmixr.R
-import io.github.pranavm716.vgmixr.domain.playback.LengthCap
 import io.github.pranavm716.vgmixr.domain.playback.SleepProgress
 
 /** What now playing's parts share about the timer button: its open dial, and where it sits. */
@@ -57,7 +56,7 @@ class TimerButtonState {
 
 /**
  * The timer button, at the far right of the controls: a tap turns the length cap on or off, a drag
- * up or down changes it, and a drag left or right sets, extends or cancels the sleep timer (see
+ * up or down changes its length only, and a drag left or right sets, extends or cancels the sleep timer (see
  * [TimerDrag]). Holding it still opens the dial ([TimerDialOverlay]) at its current value.
  */
 @Composable
@@ -107,13 +106,9 @@ fun TimerButton(state: TimerButtonState, viewModel: NowPlayingViewModel) {
             },
         contentAlignment = Alignment.Center
     ) {
-        TimerIcon(state.iconCapOn(cap), sleep)
+        TimerIcon(cap.on, sleep)
     }
 }
-
-/** Whether the icon shows the cap as on: also while a drag picks a length, which turns it on. */
-fun TimerButtonState.iconCapOn(cap: LengthCap): Boolean =
-    cap.on || dial?.let { it.axis == TimerAxis.CAP && it.picked != null } == true
 
 private val SleepProgress.minutesLeft: Int get() = ((leftMs + 59_999) / 60_000).toInt()
 

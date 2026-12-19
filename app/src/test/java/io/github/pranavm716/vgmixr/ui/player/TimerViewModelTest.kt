@@ -45,9 +45,13 @@ class TimerViewModelTest {
     }
 
     @Test
-    fun `picking a length turns the cap on`() {
+    fun `picking a length leaves the cap on or off, as it was`() {
         viewModel.onTimer(TimerCommand.SetCap(150))
-        assertEquals(LengthCap(on = true, seconds = 150), viewModel.cap.value)
+        assertEquals(LengthCap(on = false, seconds = 150), viewModel.cap.value)
+
+        viewModel.onTimer(TimerCommand.ToggleCap)
+        viewModel.onTimer(TimerCommand.SetCap(300))
+        assertEquals(LengthCap(on = true, seconds = 300), viewModel.cap.value)
     }
 
     @Test
