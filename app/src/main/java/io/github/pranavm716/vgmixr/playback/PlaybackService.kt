@@ -540,6 +540,7 @@ class PlaybackService : MediaSessionService() {
  * transition it causes is told apart from the service's own skips, which go to the player itself.
  * The player reports the transition from within the seek, while the mark is set.
  */
+@OptIn(UnstableApi::class)
 private class NextPresses(player: Player) : ForwardingPlayer(player) {
     var pressing = false
         private set
