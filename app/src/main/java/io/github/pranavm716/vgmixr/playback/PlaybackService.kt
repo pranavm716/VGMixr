@@ -238,7 +238,7 @@ class PlaybackService : MediaSessionService() {
             }
         }
         player.addListener(PlayRecording(player, nextPresses))
-        player.addListener(Shuffling(player, shuffleSetting, recentPlays))
+        player.addListener(Shuffling(player, shuffleSetting, recentPlays, scope))
         player.addListener(
             object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
@@ -561,26 +561,28 @@ private class NextPresses(player: Player) : ForwardingPlayer(player) {
 /**
  * Turning shuffle on shuffles "Next from"; turning it off puts it back in list order. Here, so a
  * flip from the app, the notification or the lock screen all rearrange the same way. The setting
- * is saved for the next launch. The tracks heard most recently go last (smart shuffle).
+ * is saved for the next launch. The tracks heard most recently go last (smart shuffle), so turning
+ * it on waits for history's first load after a cold start.
  */
 private class Shuffling(
     private val player: Player,
     private val setting: ShuffleSetting,
-    private val recentPlays: RecentPlays
+    private val recentPlays: RecentPlays,
+    private val scope: CoroutineScope
 ) : Player.Listener {
     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
         setting.set(shuffleModeEnabled)
-        val queue = player.queue()
-        player.apply(
-            if (shuffleModeEnabled) {
-                queue.shuffle(
-                    Random.Default,
-                    recentPlays.lastPlayed()
-                )
-            } else {
-                queue.unshuffle()
+        if (!shuffleModeEnabled) {
+            player.apply(player.queue().unshuffle())
+            return
+        }
+        scope.launch {
+            val lastPlayed = recentPlays.lastPlayed()
+            // Turned off again while history loaded: unshuffling already ran, nothing to shuffle.
+            if (player.shuffleModeEnabled) {
+                player.apply(player.queue().shuffle(Random.Default, lastPlayed))
             }
-        )
+        }
     }
 }
 

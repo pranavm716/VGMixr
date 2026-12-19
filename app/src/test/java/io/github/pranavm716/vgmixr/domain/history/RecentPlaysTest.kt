@@ -4,10 +4,15 @@ import io.github.pranavm716.vgmixr.testing.FakePlayHistory
 import io.github.pranavm716.vgmixr.testing.FakeSkipHistory
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecentPlaysTest {
@@ -66,5 +71,34 @@ class RecentPlaysTest {
         val skips = FakeSkipHistory(listOf(Play("a", now)))
 
         assertEquals(mapOf("a" to 0, "b" to 1), recentPlays(history, skips).lastPlayed())
+    }
+
+    @Test
+    fun `lastPlayed waits for the history's first load`() = runTest {
+        val loaded = MutableSharedFlow<List<Play>>()
+        val history = object : PlayHistory {
+            override val plays = loaded
+
+            override suspend fun record(trackId: String) = Unit
+        }
+        val recent = recentPlays(history)
+
+        val ranks = async(start = CoroutineStart.UNDISPATCHED) { recent.lastPlayed() }
+        testScheduler.advanceUntilIdle()
+        assertFalse(ranks.isCompleted)
+
+        loaded.emit(listOf(Play("a", now)))
+
+        assertEquals(mapOf("a" to 0), ranks.await())
+    }
+
+    @Test
+    fun `an empty history, once loaded, answers at once`() = runTest {
+        val ranks = async(start = CoroutineStart.UNDISPATCHED) {
+            recentPlays(FakePlayHistory()).lastPlayed()
+        }
+
+        assertTrue(ranks.isCompleted)
+        assertEquals(emptyMap<String, Int>(), ranks.await())
     }
 }
