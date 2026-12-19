@@ -219,13 +219,13 @@ fun sleepTicks(sleepRuns: Boolean): List<DialTick> {
         val labelled = minutes in SleepLabelled
         DialTick(
             at = sleepAt(minutes),
-            length = if (labelled) 12f else 7f,
+            length = if (labelled) SLEEP_TICK_LONG else 7f,
             kind = TickKind.PLAIN,
             label = if (labelled) (if (sleepRuns) "+" else "") + minutes else null
         )
     }
     val start = DialTick(0f, NEUTRAL_DOT, TickKind.NEUTRAL, null)
-    val off = DialTick(OFF_AT, 12f, TickKind.OFF, null)
+    val off = DialTick(OFF_AT, SLEEP_TICK_LONG, TickKind.OFF, null)
     return (if (sleepRuns) listOf(off, start) else listOf(start)) + ticks
 }
 
@@ -288,6 +288,9 @@ const val TIMER_FROM_MIDDLE = 144f
 /** How long the bar is; the current cap's tick is as long. */
 const val CAP_TICK_MAX = 24f
 const val SLEEP_TICK_MAX = 20f
+
+/** How long the sleep timer's longer ticks are, the ones with a label. */
+const val SLEEP_TICK_LONG = 12f
 
 // The whole dial is 140 dp, whatever the current cap.
 private val CAP_STEP = 140f / (LengthCap.LENGTHS.size - 1)

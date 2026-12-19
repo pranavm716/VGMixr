@@ -291,8 +291,18 @@ private fun DrawScope.drawTick(
 ) {
     val isCurrent = tick.kind == TickKind.CURRENT
     val color = lerp(if (isCurrent) colors.strong else colors.plain, colors.accent, glow)
-    val width = if (tick.kind == TickKind.NEUTRAL) tick.length.dp else TICK_WIDTH
-    drawBar(color, tick.at, tick.length * grown, isCap, center, width, grown)
+    if (tick.kind == TickKind.NEUTRAL) {
+        // Level with the middle of the longer ticks.
+        val up = SLEEP_TICKS_BOTTOM + (SLEEP_TICK_LONG / 2).dp
+        drawCircle(
+            color,
+            radius = tick.length.dp.toPx() / 2 * grown,
+            center = center + Offset(tick.at.dp.toPx(), -up.toPx()),
+            alpha = grown
+        )
+        return
+    }
+    drawBar(color, tick.at, tick.length * grown, isCap, center, TICK_WIDTH, grown)
     if (label == null) return
     val text = measurer.measure(label, labelStyle)
     drawText(
