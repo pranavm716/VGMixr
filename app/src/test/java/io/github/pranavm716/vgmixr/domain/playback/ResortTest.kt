@@ -100,4 +100,28 @@ class ResortTest {
 
         assertEquals(emptyList<QueueEdit>(), inOrder.resort(rse, ids, shuffle = false))
     }
+
+    @Test
+    fun `a track tapped in the queue doesn't come back, and the tracks jumped over stay`() {
+        // d was tapped while b played.
+        val tapped = inOrder.applying(inOrder.jumpTo(4))
+        assertEquals(listOf("a", "b", "d", "q1", "c", "e"), tapped.ids())
+
+        val after = tapped.applying(
+            tapped.resort(rse, listOf("b", "e", "d", "c", "a"), shuffle = false)
+        )
+
+        assertEquals(listOf("a", "b", "d", "q1", "e", "c", "a"), after.ids())
+        assertEquals(2, after.current)
+        assertEquals(null, after.entries[2].listIndex)
+    }
+
+    @Test
+    fun `with shuffle on, a tapped track gets no place in the new order`() {
+        val tapped = inOrder.applying(inOrder.jumpTo(4))
+
+        val after = tapped.applying(tapped.resort(rse, reversed, shuffle = true))
+
+        assertEquals(listOf(4, 3, null, null, 2, 0), after.entries.map { it.listIndex })
+    }
 }

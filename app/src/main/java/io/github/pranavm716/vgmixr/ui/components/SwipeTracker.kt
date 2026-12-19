@@ -10,7 +10,7 @@ enum class SwipeLimit {
     /** The row stops at the threshold (queue). */
     STOPS,
 
-    /** The row follows the finger to its full width (remove, which slides off). */
+    /** The row follows the finger to its full width (it leaves its place, so it slides off). */
     EXITS
 }
 

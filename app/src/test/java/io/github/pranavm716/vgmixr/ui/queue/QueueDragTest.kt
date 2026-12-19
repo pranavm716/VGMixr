@@ -119,4 +119,13 @@ class QueueDragTest {
 
         assertEquals(listOf(before[2], before[3], before[1]), listOf(after[1], after[2], after[3]))
     }
+
+    @Test
+    fun `next from rows keep their keys when one leaves, also from before a copy of its track`() {
+        val before = nextFromKeys(listOf("x", "a", "b", "x"))
+
+        assertEquals(4, before.toSet().size)
+        assertEquals(before - before[1], nextFromKeys(listOf("x", "b", "x")))
+        assertEquals(before.drop(1), nextFromKeys(listOf("a", "b", "x")))
+    }
 }

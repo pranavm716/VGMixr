@@ -68,6 +68,8 @@ class FakePlaybackController : PlaybackController {
 
     data class MoveInQueue(val from: Int, val to: Int)
 
+    data class MoveToQueue(val index: Int)
+
     data class Resort(val trackIds: List<String>, val context: QueueContext)
 
     data object TogglePlayPause
@@ -160,6 +162,10 @@ class FakePlaybackController : PlaybackController {
 
     override fun moveInQueue(from: Int, to: Int) {
         calls += MoveInQueue(from, to)
+    }
+
+    override fun moveToQueue(index: Int) {
+        calls += MoveToQueue(index)
     }
 
     override fun playNow(trackId: String) {

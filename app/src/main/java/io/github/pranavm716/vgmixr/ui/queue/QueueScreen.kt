@@ -58,8 +58,9 @@ import kotlinx.coroutines.launch
 
 /**
  * The queue, Spotify's two tiers: now playing, "Next in queue" (swipe left to remove a track,
- * drag its handle to move it within the queue, or clear them all) and "Next from" the family (swipe right to queue a track, left to remove
- * it). Tapping a track plays it.
+ * drag its handle to move it within the queue, or clear them all) and "Next from" the family (swipe
+ * right to move a track to the queue, left to remove it). Tapping a track plays it now; the rest
+ * keeps its order.
  */
 @Composable
 fun QueueScreen(onClose: () -> Unit, viewModel: QueueViewModel = hiltViewModel()) {
@@ -73,6 +74,9 @@ fun QueueScreen(onClose: () -> Unit, viewModel: QueueViewModel = hiltViewModel()
     val jump: (Int) -> Unit = { index ->
         viewModel.onJump(index)
         scope.launch { listState.animateScrollToItem(0) }
+    }
+    val nextFrom = remember(state.nextFrom) {
+        state.nextFrom.zip(nextFromKeys(state.nextFrom.map { it.trackId }))
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
         Row(
@@ -185,7 +189,7 @@ fun QueueScreen(onClose: () -> Unit, viewModel: QueueViewModel = hiltViewModel()
                             ?: stringResource(R.string.next_in_queue)
                     )
                 }
-                items(state.nextFrom, key = { "nextfrom-${it.index}-${it.trackId}" }) { row ->
+                items(nextFrom, key = { (_, key) -> key }) { (row) ->
                     // A greyed track can still be removed, but not queued.
                     if (row.unplayable) {
                         SwipeToRemove(onRemove = { viewModel.onRemove(row.index) }) {

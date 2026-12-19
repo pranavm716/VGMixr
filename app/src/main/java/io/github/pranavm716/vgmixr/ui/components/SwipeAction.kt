@@ -105,7 +105,10 @@ fun SwipeToRemove(
     content = content
 )
 
-/** Swipe right on [content] to add it to the queue, or left to remove it. */
+/**
+ * Swipe right on [content] to move it to the queue, or left to remove it: it leaves its place either
+ * way, so it slides off both sides.
+ */
 @Composable
 fun SwipeToQueueOrRemove(
     onQueue: () -> Unit,
@@ -113,7 +116,12 @@ fun SwipeToQueueOrRemove(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) = SwipeAction(
-    start = Side(R.drawable.ic_queue_add, stringResource(R.string.add_to_queue), onQueue),
+    start = Side(
+        R.drawable.ic_queue_add,
+        stringResource(R.string.add_to_queue),
+        onQueue,
+        exits = true
+    ),
     end = Side(
         R.drawable.ic_delete,
         stringResource(R.string.remove_from_queue),
@@ -127,9 +135,9 @@ fun SwipeToQueueOrRemove(
 /**
  * Swipe [content] right for [start] or left for [end] (either may be null). The row uncovers the
  * accent with that side's icon; past [Threshold] there is a haptic tick, and letting go runs the
- * action (short of it, or after dragging back past [DisarmMargin], nothing happens). A row that exits (remove) follows
- * the finger as far as it goes and slides off on release; others stop at the threshold and spring
- * back. Each action is also offered for accessibility.
+ * action (short of it, or after dragging back past [DisarmMargin], nothing happens). A row that
+ * exits (it leaves its place) follows the finger as far as it goes and slides off on release;
+ * others stop at the threshold and spring back. Each action is also offered for accessibility.
  */
 @Composable
 private fun SwipeAction(
@@ -196,7 +204,7 @@ private fun SwipeAction(
                         val side = if (tracker.armed) (if (offset > 0f) start else end) else null
                         tracker.reset()
                         if (side?.exits == true) {
-                            // A removal slides the row off its side before it goes, so it exits.
+                            // The row slides off its side before it goes.
                             val target = if (offset < 0f) -width.toFloat() else width.toFloat()
                             animate(offset, target) { value, _ -> offset = value }
                             side.onAction()
