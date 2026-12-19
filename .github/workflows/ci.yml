@@ -27,6 +27,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its Android jar (about 200 MB) while the tests run, outside Gradle and
+      # its cache, and a failed download fails every Robolectric test.
+      - name: Cache Robolectric's Android jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: robolectric-
+
       - name: Forbidden files
         run: bash scripts/check.sh forbidden-files
 
