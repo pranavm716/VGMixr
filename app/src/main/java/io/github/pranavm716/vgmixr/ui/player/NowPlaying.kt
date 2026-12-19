@@ -1,5 +1,7 @@
 package io.github.pranavm716.vgmixr.ui.player
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -363,6 +367,36 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
         sought = null
     }
     val fraction = dragged ?: progress.fraction()
+    // New when the bar is enabled: one disabled mid-drag would count as dragged for good.
+    val slider = remember(duration != null) { SliderState() }
+    // How far the dot is from the finger: a drag moves it from where it was, not to the finger.
+    var grip by remember(slider) { mutableStateOf<Float?>(null) }
+    slider.value = fraction
+    slider.onValueChange = { finger ->
+        val held = grip
+        if (slider.isDragging && held == null) {
+            grip = slider.value - finger
+        } else {
+            dragged = (finger + (held ?: 0f)).coerceIn(0f, 1f)
+            sought = null
+        }
+    }
+    slider.onValueChangeFinished = {
+        grip = null
+        val target = dragged
+        if (target != null && duration != null) {
+            val position = (target * duration).toLong()
+            viewModel.onSeek(position)
+            sought = position
+        } else {
+            dragged = null
+        }
+    }
+    val dot by animateDpAsState(
+        if (slider.isDragging) DOT_DRAGGED else DOT,
+        tween(DOT_GROW_MS),
+        label = "seek dot"
+    )
     val accent = MaterialTheme.colorScheme.primary
     val cap = viewModel.cap.collectAsStateWithLifecycle().value
     // Where the length cap ends this track; while the cap is dragged, where the new one would.
@@ -372,25 +406,14 @@ private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TimeText(formatTime(if (duration != null) (fraction * duration).toLong() else 0))
         Slider(
-            value = fraction,
-            onValueChange = {
-                dragged = it
-                sought = null
-            },
-            onValueChangeFinished = {
-                val target = dragged
-                if (target != null && duration != null) {
-                    val position = (target * duration).toLong()
-                    viewModel.onSeek(position)
-                    sought = position
-                } else {
-                    dragged = null
-                }
-            },
-            enabled = duration != null,
+            state = slider,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            enabled = duration != null,
             thumb = {
-                Box(Modifier.size(16.dp).background(accent, CircleShape))
+                // As large as the dot gets, or the line would shift as it grows.
+                Box(Modifier.size(DOT_DRAGGED), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(dot).testTag(SEEK_DOT).background(accent, CircleShape))
+                }
             },
             track = { sliderState ->
                 SliderDefaults.Track(
@@ -532,6 +555,13 @@ private val LOADING_SIZE = 27.dp
 /** Whether this was read after a seek to [target]: there, or played on a little from it. */
 private fun PlaybackProgress.isAt(target: Long): Boolean =
     positionMs - target in -50..SEEK_PLAYED_ON_MS
+
+/** The seek bar's dot, for tests. */
+const val SEEK_DOT = "seekDot"
+
+private val DOT = 10.dp
+private val DOT_DRAGGED = 16.dp
+private const val DOT_GROW_MS = 100
 
 // The player reports its position every 250 ms; a seek that hasn't shown after this never will.
 private const val SEEK_WAIT_MS = 1_000L

@@ -1,12 +1,19 @@
 package io.github.pranavm716.vgmixr.ui.player
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pranavm716.vgmixr.domain.catalog.Catalog
 import io.github.pranavm716.vgmixr.domain.catalog.CatalogTrack
@@ -101,6 +108,70 @@ class SeekBarTest {
 
         compose.onNodeWithText("0:00").assertExists()
         assertEquals(1, playback.calls.size)
+    }
+
+    private fun touch(block: TouchInjectionScope.() -> Unit) {
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performTouchInput(block)
+        compose.waitForIdle()
+    }
+
+    /** Where the line starts: the dot's box overhangs it by 8 dp, and Material's semantics by 10 more. */
+    private val TouchInjectionScope.lineStart get() = 18.dp.toPx()
+
+    private val TouchInjectionScope.line get() = width - 2 * lineStart
+
+    private fun assertDot(size: Dp) =
+        compose.onNodeWithTag(SEEK_DOT, useUnmergedTree = true).assertWidthIsEqualTo(size)
+
+    @Test
+    fun `a drag from anywhere moves the dot from where it is, without a jump`() {
+        touch {
+            down(Offset(width * 0.1f, centerY))
+            moveBy(Offset(20.dp.toPx(), 0f))
+        }
+        compose.onNodeWithText("1:40").assertExists()
+
+        touch { moveBy(Offset(line / 4, 0f)) }
+        compose.onNodeWithText("2:30").assertExists()
+        assertEquals(emptyList<Any>(), playback.calls)
+
+        touch { up() }
+        val target = (playback.calls.single() as FakePlaybackController.SeekTo).positionMs
+        assertEquals(150_000f, target.toFloat(), 500f)
+    }
+
+    @Test
+    fun `a drag that only just starts seeks nowhere`() {
+        touch {
+            down(Offset(width * 0.1f, centerY))
+            moveBy(Offset(20.dp.toPx(), 0f))
+            up()
+        }
+        assertEquals(emptyList<Any>(), playback.calls)
+    }
+
+    @Test
+    fun `a tap seeks to its spot`() {
+        touch { click(Offset(lineStart + line / 4, centerY)) }
+
+        val target = (playback.calls.single() as FakePlaybackController.SeekTo).positionMs
+        assertEquals(50_000f, target.toFloat(), 500f)
+    }
+
+    @Test
+    fun `the dot is larger while dragged`() {
+        assertDot(10.dp)
+
+        touch {
+            down(center)
+            moveBy(Offset(40.dp.toPx(), 0f))
+            moveBy(Offset(10.dp.toPx(), 0f))
+        }
+        assertDot(16.dp)
+
+        touch { up() }
+        assertDot(10.dp)
     }
 
     private companion object {
