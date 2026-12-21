@@ -79,7 +79,7 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
 
     /**
      * How far around the start the cap stays as it is. A drag is told from a tap only after
-     * [AXIS_SLOP], nearly a step of the cap, so it counts from there: the dial opens at the current
+     * [AXIS_SLOP], over half a step of the cap, so it counts from there: the dial opens at the current
      * cap and moves from it. A hold opened it already.
      */
     private var capSlack = AXIS_SLOP

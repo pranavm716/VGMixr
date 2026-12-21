@@ -32,8 +32,8 @@ data class LengthCap(val on: Boolean = false, val seconds: Int = DEFAULT_SECONDS
     companion object {
         const val DEFAULT_SECONDS = 180
 
-        /** The lengths on offer, in seconds: 1:00 to 7:00, every 30 s. */
-        val LENGTHS: List<Int> = (60..420 step 30).toList()
+        /** The lengths on offer, in seconds: 1:00 to 5:00, every 30 s. */
+        val LENGTHS: List<Int> = (60..300 step 30).toList()
 
         // A track with no more than this left at the cap plays to its end.
         private const val PLAY_OUT_MS = 20_000L
@@ -57,7 +57,7 @@ interface LengthCapSetting {
 }
 
 /** How long the fade before a capped track's end, or the sleep timer's, takes. */
-const val FADE_MS = 7_000L
+const val FADE_MS = 10_000L
 
 /**
  * The player's volume with [msLeft] to play: full until the fade, then down to silent. Squared, as

@@ -7,10 +7,10 @@ class LengthCapTest {
     private val cap = LengthCap(on = true, seconds = 180)
 
     @Test
-    fun `the lengths run from 1 to 7 minutes, every 30 seconds`() {
-        assertEquals(13, LengthCap.LENGTHS.size)
+    fun `the lengths run from 1 to 5 minutes, every 30 seconds`() {
+        assertEquals(9, LengthCap.LENGTHS.size)
         assertEquals(listOf(60, 90, 120), LengthCap.LENGTHS.take(3))
-        assertEquals(420, LengthCap.LENGTHS.last())
+        assertEquals(300, LengthCap.LENGTHS.last())
     }
 
     @Test
@@ -55,15 +55,15 @@ class LengthCapTest {
     fun `steps make it longer or shorter, within the lengths`() {
         assertEquals(210, cap.stepped(1))
         assertEquals(120, cap.stepped(-2))
-        assertEquals(420, cap.stepped(50))
+        assertEquals(300, cap.stepped(50))
         assertEquals(60, cap.stepped(-50))
     }
 
     @Test
-    fun `the fade eases from full to silent over its last 7 s`() {
+    fun `the fade eases from full to silent over its last 10 s`() {
+        assertEquals(1f, fadeVolume(12_000))
         assertEquals(1f, fadeVolume(10_000))
-        assertEquals(1f, fadeVolume(7_000))
-        assertEquals(0.25f, fadeVolume(3_500))
+        assertEquals(0.25f, fadeVolume(5_000))
         assertEquals(0f, fadeVolume(0))
         assertEquals(0f, fadeVolume(-50))
     }
