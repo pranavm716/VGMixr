@@ -79,7 +79,7 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
 
     /**
      * How far around the start the cap stays as it is. A drag is told from a tap only after
-     * [AXIS_SLOP], over half a step of the cap, so it counts from there: the dial opens at the current
+     * [AXIS_SLOP], nearly a step of the cap, so it counts from there: the dial opens at the current
      * cap and moves from it. A hold opened it already.
      */
     private var capSlack = AXIS_SLOP
@@ -202,20 +202,20 @@ data class DialTick(val at: Float, val length: Float, val kind: TickKind, val la
 
 /**
  * The length cap's dial: every length, longer ones above the button, with the current one level with
- * it.
+ * it. Whole minutes have the longest ticks, half ones shorter, quarter ones the shortest.
  */
 fun capTicks(cap: LengthCap): List<DialTick> = LengthCap.LENGTHS.map { seconds ->
     val isCurrent = seconds == cap.seconds
-    val wholeMinute = seconds % 60 == 0
     DialTick(
         at = capAt(cap, seconds),
         length = when {
             isCurrent -> CAP_TICK_MAX
-            wholeMinute -> 14f
-            else -> 8f
+            seconds % 60 == 0 -> 14f
+            seconds % 30 == 0 -> 10f
+            else -> 6f
         },
         kind = if (isCurrent) TickKind.CURRENT else TickKind.PLAIN,
-        label = if (wholeMinute) formatTime(seconds * 1000L) else null
+        label = if (seconds % 60 == 0) formatTime(seconds * 1000L) else null
     )
 }
 

@@ -50,8 +50,8 @@ class TimerViewModelTest {
         assertEquals(LengthCap(on = false, seconds = 150), viewModel.cap.value)
 
         viewModel.onTimer(TimerCommand.ToggleCap)
-        viewModel.onTimer(TimerCommand.SetCap(300))
-        assertEquals(LengthCap(on = true, seconds = 300), viewModel.cap.value)
+        viewModel.onTimer(TimerCommand.SetCap(195))
+        assertEquals(LengthCap(on = true, seconds = 195), viewModel.cap.value)
     }
 
     @Test

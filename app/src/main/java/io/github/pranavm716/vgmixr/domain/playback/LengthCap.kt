@@ -32,8 +32,8 @@ data class LengthCap(val on: Boolean = false, val seconds: Int = DEFAULT_SECONDS
     companion object {
         const val DEFAULT_SECONDS = 180
 
-        /** The lengths on offer, in seconds: 1:00 to 5:00, every 30 s. */
-        val LENGTHS: List<Int> = (60..300 step 30).toList()
+        /** The lengths on offer, in seconds: 1:00 to 4:00, every 15 s. */
+        val LENGTHS: List<Int> = (60..240 step 15).toList()
 
         // A track with no more than this left at the cap plays to its end.
         private const val PLAY_OUT_MS = 20_000L

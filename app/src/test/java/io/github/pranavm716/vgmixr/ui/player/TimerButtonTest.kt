@@ -111,11 +111,11 @@ class TimerButtonTest {
             by(0, 15)
         }
         compose.onNodeWithText("Length cap").assertExists()
-        compose.onNodeWithText("2:30").assertExists()
+        compose.onNodeWithText("2:45").assertExists()
 
         touch { up() }
         // Only a tap turns it on.
-        assertEquals(LengthCap(on = false, seconds = 150), cap.cap.value)
+        assertEquals(LengthCap(on = false, seconds = 165), cap.cap.value)
         assertEquals(1f, sheet.expansion)
         compose.onNodeWithText("Length cap").assertDoesNotExist()
     }
@@ -124,7 +124,7 @@ class TimerButtonTest {
     fun `at its longest the cap's dial fits below the button`() {
         val button = compose.onNodeWithContentDescription("Timer", substring = true)
             .getUnclippedBoundsInRoot()
-        val shortest = capTicks(LengthCap(on = true, seconds = 300)).maxOf { it.at }
+        val shortest = capTicks(LengthCap(on = true, seconds = 240)).maxOf { it.at }
         val bottom = (button.top + button.bottom).value / 2 + shortest
         assertTrue("the dial ends at $bottom of 780 dp", bottom <= 780 - 8)
     }
@@ -132,7 +132,7 @@ class TimerButtonTest {
     @Test
     fun `the bubble follows the finger between two lengths`() {
         // Unmerged: the sheet merges its texts into one node, which never moves.
-        fun top() = compose.onNodeWithText("2:30", useUnmergedTree = true)
+        fun top() = compose.onNodeWithText("2:45", useUnmergedTree = true)
             .getUnclippedBoundsInRoot().top.value
 
         touch {
