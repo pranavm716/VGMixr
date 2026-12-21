@@ -8,11 +8,11 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** What a drag on the timer button sets: up and down the length cap, sideways the sleep timer. */
+/** What a drag on the play button sets: sideways the length cap, up and down the sleep timer. */
 enum class TimerAxis { CAP, SLEEP }
 
 /**
- * The dial a drag or hold on the timer button shows, and the value picked on it: the new cap in
+ * The dial a drag or hold on the play button shows, and the value picked on it: the new cap in
  * seconds, or the sleep timer's minutes (new or added; 0 cancels it). Null while letting go would
  * change nothing.
  */
@@ -30,7 +30,7 @@ enum class TimerPulse {
     START
 }
 
-/** What letting go of the timer button does. */
+/** What a tap on the timer button does ([ToggleCap]), or letting go of the play button after a drag. */
 sealed interface TimerCommand {
     data object ToggleCap : TimerCommand
 
@@ -45,7 +45,7 @@ sealed interface TimerCommand {
 }
 
 /**
- * One touch of the timer button, from the finger landing to letting go, with the [cap] and whether a
+ * One touch of the play button, from the finger landing to letting go, with the [cap] and whether a
  * sleep timer runs as they were then. All distances are in dp.
  */
 class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
@@ -75,7 +75,10 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
         }
 
     private var axis: TimerAxis? = null
-    private var isTap = true
+
+    /** Whether the finger has neither moved nor been held yet: let go now, it is a plain tap. */
+    var isTap = true
+        private set
 
     /**
      * How far around the start the cap stays as it is. A drag is told from a tap only after
@@ -84,16 +87,13 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
      */
     private var capSlack = AXIS_SLOP
 
-    /** Whether the finger has neither moved nor been held yet, so holding still opens the dial. */
-    val canHold: Boolean get() = isTap
-
     /**
      * The finger held still long enough: the dial opens at its current value, the sleep timer's if
      * one runs, else the cap's, and only a drag along it counts from here on. Returns the vibration
      * this calls for.
      */
     fun hold(): TimerPulse? {
-        if (!canHold) return null
+        if (!isTap) return null
         isTap = false
         capSlack = 0f
         val held = if (sleepRuns) TimerAxis.SLEEP else TimerAxis.CAP
@@ -106,9 +106,9 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
     fun moveTo(dx: Float, dy: Float): TimerPulse? {
         val axis = axis ?: pickAxis(dx, dy)?.also { axis = it } ?: return null
         val before = dial
-        val capDy = dy - dy.coerceIn(-capSlack, capSlack)
-        val picked = pick(axis, dx, capDy, before)
-        at = barAt(axis, dx, capDy, picked)
+        val along = if (axis == TimerAxis.CAP) dx - dx.coerceIn(-capSlack, capSlack) else dy
+        val picked = pick(axis, along, before)
+        at = barAt(axis, along, picked)
         dial = TimerDial(axis, picked)
         return when (picked) {
             before?.picked -> null
@@ -117,9 +117,8 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
         }
     }
 
-    /** What letting go now does; null: nothing. */
+    /** What letting go now sets; null: nothing, as after a tap. */
     fun release(): TimerCommand? {
-        if (isTap) return TimerCommand.ToggleCap
         val picked = dial?.picked ?: return null
         return when {
             axis == TimerAxis.CAP -> TimerCommand.SetCap(picked)
@@ -133,23 +132,26 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
         if (max(abs(dx), abs(dy)) < AXIS_SLOP) return null
         isTap = false
         return when {
-            abs(dy) >= abs(dx) -> TimerAxis.CAP
+            abs(dx) >= abs(dy) -> TimerAxis.CAP
 
-            // To the right there is only a running timer to cancel.
-            dx > 0 && !sleepRuns -> null
+            // Down there is only a running timer to cancel.
+            dy > 0 && !sleepRuns -> null
 
             else -> TimerAxis.SLEEP
         }
     }
 
-    private fun barAt(axis: TimerAxis, dx: Float, dy: Float, picked: Int?): Float = when (axis) {
+    private fun barAt(axis: TimerAxis, along: Float, picked: Int?): Float = when (axis) {
         TimerAxis.CAP ->
-            dy.coerceIn(capAt(cap, LengthCap.LENGTHS.last()), capAt(cap, LengthCap.LENGTHS.first()))
+            along.coerceIn(
+                capAt(cap, LengthCap.LENGTHS.first()),
+                capAt(cap, LengthCap.LENGTHS.last())
+            )
 
         TimerAxis.SLEEP -> when (picked) {
             null -> 0f
             0 -> OFF_AT
-            else -> dx.coerceIn(-SLEEP_LAST, -SLEEP_FIRST)
+            else -> along.coerceIn(-SLEEP_LAST, -SLEEP_FIRST)
         }
     }
 
@@ -157,26 +159,32 @@ class TimerDrag(private val cap: LengthCap, private val sleepRuns: Boolean) {
      * The value under the finger. The one picked [before] stays until the finger is [TREMBLE] past
      * the point between the two, or one resting there would flip and vibrate back and forth.
      */
-    private fun pick(axis: TimerAxis, dx: Float, dy: Float, before: TimerDial?): Int? {
-        fun at(off: Float) = if (axis == TimerAxis.CAP) pickCap(dy + off) else pickSleep(dx + off)
+    private fun pick(axis: TimerAxis, along: Float, before: TimerDial?): Int? {
+        fun at(off: Float) = if (axis ==
+            TimerAxis.CAP
+        ) {
+            pickCap(along + off)
+        } else {
+            pickSleep(along + off)
+        }
         val stays = before != null &&
             (at(-TREMBLE) == before.picked || at(TREMBLE) == before.picked)
         return if (stays) before.picked else at(0f)
     }
 
-    private fun pickCap(dy: Float): Int? {
-        val steps = (-dy / CAP_STEP).roundToInt()
+    private fun pickCap(dx: Float): Int? {
+        val steps = (dx / CAP_STEP).roundToInt()
         // Past the dial's end from its last length there is nothing to pick.
         return cap.stepped(steps).takeIf { it != cap.seconds }
     }
 
-    private fun pickSleep(dx: Float): Int? = when {
-        dx >= AXIS_SLOP -> if (sleepRuns) 0 else null
+    private fun pickSleep(dy: Float): Int? = when {
+        dy >= STAY -> if (sleepRuns) 0 else null
 
-        -dx < STAY -> null
+        -dy < STAY -> null
 
         else ->
-            (SLEEP_STEP * (((-dx - SLEEP_FIRST) / SLEEP_SPACING).roundToInt() + 1))
+            (SLEEP_STEP * (((-dy - SLEEP_FIRST) / SLEEP_SPACING).roundToInt() + 1))
                 .coerceIn(SLEEP_STEP, SLEEP_MAX)
     }
 }
@@ -201,8 +209,7 @@ enum class TickKind {
 data class DialTick(val at: Float, val length: Float, val kind: TickKind, val label: String?)
 
 /**
- * The length cap's dial: every length, longer ones above the button, with the current one level with
- * it.
+ * The length cap's dial: every length, longer ones right of the button, with the current one above it.
  */
 fun capTicks(cap: LengthCap): List<DialTick> = LengthCap.LENGTHS.map { seconds ->
     val isCurrent = seconds == cap.seconds
@@ -221,8 +228,8 @@ fun capTicks(cap: LengthCap): List<DialTick> = LengthCap.LENGTHS.map { seconds -
 }
 
 /**
- * The sleep timer's dial, left of the button: the lengths to set, or the minutes to add to a running
- * timer, which also has Off on the right. A dot marks the start between them.
+ * The sleep timer's dial, up from the button: the lengths to set, or the minutes to add to a running
+ * timer, which also has Off below it. A dot marks the start between them.
  */
 fun sleepTicks(sleepRuns: Boolean): List<DialTick> {
     val ticks = (SLEEP_STEP..SLEEP_MAX step SLEEP_STEP).map { minutes ->
@@ -271,17 +278,17 @@ fun shortTimeLeft(ms: Long): String {
 /** Where the cap of [seconds] sits on the dial of [cap]. */
 private fun capAt(cap: LengthCap, seconds: Int): Float {
     val steps = LengthCap.LENGTHS.indexOf(seconds) - LengthCap.LENGTHS.indexOf(cap.seconds)
-    return -steps * CAP_STEP
+    return steps * CAP_STEP
 }
 
 /** Where [minutes] sit on the sleep timer's dial; 0 is Off. */
 private fun sleepAt(minutes: Int): Float =
     if (minutes == 0) OFF_AT else -(SLEEP_FIRST + (minutes / SLEEP_STEP - 1) * SLEEP_SPACING)
 
-// A drag's first 10 dp pick its axis, unless a hold did, and change no cap. Closer than 12 dp to the start, a
-// drag left changes nothing.
+// A drag's first 10 dp pick its axis, unless a hold did, and change no cap. Closer than 18 dp to the start,
+// half way to the first tick or Off, a drag up or down changes nothing.
 private const val AXIS_SLOP = 10f
-private const val STAY = 12f
+private const val STAY = 18f
 
 // How far past the middle between two values the finger must be to leave one.
 private const val TREMBLE = 1f
@@ -292,9 +299,6 @@ private const val REVEAL_SPREAD = 0.6f
 // How close the bar must be for a tick to take its color.
 private const val GLOW_REACH = 14f
 
-/** How far right of the screen's middle the timer button's center is. */
-const val TIMER_FROM_MIDDLE = 144f
-
 /** How long the bar is; the current cap's tick is as long. */
 const val CAP_TICK_MAX = 24f
 const val SLEEP_TICK_MAX = 20f
@@ -302,15 +306,17 @@ const val SLEEP_TICK_MAX = 20f
 /** How long the sleep timer's longer ticks are, the ones with a label. */
 const val SLEEP_TICK_LONG = 12f
 
-// The whole dial is 140 dp, whatever the current cap.
-private val CAP_STEP = 140f / (LengthCap.LENGTHS.size - 1)
+// The whole dial is 156 dp, whatever the current cap: beside the play button, in the middle of a screen 360 dp
+// wide, it ends 24 dp from the edge at its shortest and longest.
+private val CAP_STEP = 156f / (LengthCap.LENGTHS.size - 1)
 
-// The sleep timer's minutes, to set or to add: 5 to 60, every 5, centered on the screen.
+// The sleep timer's minutes, to set or to add: 5 to 60, every 5, 18 dp apart, from just above the play
+// button to 33 dp under the art, which on the phone is 267 dp above the button's center.
 private const val SLEEP_STEP = 5
 private const val SLEEP_MAX = 60
 private val SleepLabelled = setOf(5, 15, 30, 45, 60)
-private const val SLEEP_FIRST = 24f
-private const val SLEEP_LAST = 2 * TIMER_FROM_MIDDLE - SLEEP_FIRST
+private const val SLEEP_FIRST = 36f
+private const val SLEEP_LAST = 234f
 private const val SLEEP_SPACING = (SLEEP_LAST - SLEEP_FIRST) / (SLEEP_MAX / SLEEP_STEP - 1)
 private const val OFF_AT = SLEEP_FIRST
 

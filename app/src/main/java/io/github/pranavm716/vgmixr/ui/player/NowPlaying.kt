@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,7 +44,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -55,7 +52,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
@@ -65,7 +64,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -78,7 +76,6 @@ import io.github.pranavm716.vgmixr.ui.components.ART_ASPECT
 import io.github.pranavm716.vgmixr.ui.components.ArtTile
 import io.github.pranavm716.vgmixr.ui.components.ChipsLine
 import io.github.pranavm716.vgmixr.ui.components.MarqueeText
-import io.github.pranavm716.vgmixr.ui.components.PlayPauseIcon
 import io.github.pranavm716.vgmixr.ui.components.ThumbnailArt
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
@@ -184,8 +181,8 @@ private fun PlayingFromText(playingFrom: PlayingFromUi?) {
  * Now playing's body, Shuttle's look: the 16:9 art, the title over its game chips, the seek
  * bar between the elapsed time and the length, previous / play-pause / next, and under them the
  * row of add to playlist (start), the favorite heart (centered) and the queue button (end). The
- * controls end in the timer button, whose dial ([TimerDialOverlay]) covers the lower part while it
- * is dragged. The title, seek bar and controls are one group, sitting low; the art is centered above it, between
+ * play button also sets the timers: while it is dragged their dial ([TimerDialOverlay]) takes the
+ * place of all between the art and the bottom row but the button. The title, seek bar and controls are one group, sitting low; the art is centered above it, between
  * the header's text and the title's letters (layout E of roadmap 13b's mockups).
  * Tapping the title or chips opens the track's own family ([onOpenFamily]), also when it plays
  * from a playlist, to reach the tracks around it; a user track's opens the Remixes tab
@@ -199,13 +196,19 @@ fun NowPlayingScreen(
     onAddToPlaylist: () -> Unit,
     onOpenFamily: (familyId: String) -> Unit,
     onOpenRemixes: () -> Unit,
-    viewModel: NowPlayingViewModel = hiltViewModel()
+    viewModel: NowPlayingViewModel = hiltViewModel(),
+    timer: TimerDialState = remember { TimerDialState() }
 ) {
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val visible = state as? NowPlayingUiState.Visible ?: return
     val background = MaterialTheme.colorScheme.background
     val tint = gameTint(visible.chips)
-    val timer = remember { TimerButtonState() }
+    // Hides for the timers' dial. Without a buffer of its own, which would cut off the ring and the
+    // time left around the play button, as they are drawn past the controls' bounds.
+    val underDial = Modifier.graphicsLayer {
+        alpha = 1 - timer.cover
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -258,7 +261,7 @@ fun NowPlayingScreen(
         }
         Spacer(Modifier.weight(BELOW_ART).then(swipeArea))
         // The title and chips swipe too, down to halfway to the seek bar; a tap still opens.
-        Column(swipeArea, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(swipeArea.then(underDial), horizontalAlignment = Alignment.CenterHorizontally) {
             // A tap target without a ripple, as the header's "Playing from".
             Column(
                 Modifier
@@ -288,7 +291,7 @@ fun NowPlayingScreen(
             Spacer(Modifier.height((INFO_TO_SEEK + INFO_NUDGE) / 2))
         }
         Spacer(Modifier.height((INFO_TO_SEEK - INFO_NUDGE) / 2))
-        Column(Modifier.padding(horizontal = SIDE_MARGIN)) {
+        Column(underDial.padding(horizontal = SIDE_MARGIN)) {
             SeekRow(viewModel, timer)
             Spacer(Modifier.height(16.dp))
             Controls(
@@ -332,7 +335,9 @@ fun NowPlayingScreen(
         }
         Spacer(Modifier.height(BOTTOM_MARGIN))
     }
-    TimerDialOverlay(timer, viewModel)
+    TimerDialOverlay(timer, viewModel) { sleep ->
+        PlayFace(visible.isPlaying, visible.isLoading, sleep)
+    }
 }
 
 /**
@@ -353,7 +358,7 @@ private fun TrackArt(art: NowPlayingArt, stretch: Modifier = Modifier, offset: (
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerButtonState) {
+private fun SeekRow(viewModel: NowPlayingViewModel, timer: TimerDialState) {
     val progress = viewModel.progress.collectAsStateWithLifecycle().value
     val duration = progress.durationMs?.takeIf { it > 0 }
     // While dragging, the thumb and the elapsed time follow the finger; the seek happens on release.
@@ -479,7 +484,7 @@ private fun Controls(
     isPlaying: Boolean,
     isLoading: Boolean,
     shuffle: Boolean,
-    timer: TimerButtonState,
+    timer: TimerDialState,
     viewModel: NowPlayingViewModel
 ) {
     // Spotify's row: each control centered a fixed distance from the middle, play/pause on it.
@@ -512,25 +517,7 @@ private fun Controls(
             }
         }
         ControlSlot(0.dp) {
-            Box(
-                Modifier
-                    .size(PLAY_SIZE)
-                    // Clipped first, so the ripple stays inside the circle.
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable(onClick = viewModel::onPlayPause),
-                contentAlignment = Alignment.Center
-            ) {
-                when {
-                    isLoading -> CircularProgressIndicator(
-                        modifier = Modifier.size(LOADING_SIZE),
-                        color = Color.White,
-                        strokeWidth = 3.dp
-                    )
-
-                    else -> PlayPauseIcon(isPlaying, Modifier.size(PLAY_ICON), tint = Color.White)
-                }
-            }
+            PlayButton(isPlaying, isLoading, timer, viewModel)
         }
         ControlSlot(SKIP_OFFSET) {
             IconButton(onClick = viewModel::onNext, Modifier.requiredSize(56.dp)) {
@@ -542,7 +529,7 @@ private fun Controls(
             }
         }
         ControlSlot(OUTER_OFFSET) {
-            TimerButton(timer, viewModel)
+            TimerButton(viewModel)
         }
     }
 }
@@ -558,17 +545,12 @@ private fun ControlSlot(offset: Dp, content: @Composable () -> Unit) {
 // repeat 144dp. Material Symbols' glyphs have other proportions than Spotify's, so each icon is
 // sized for its glyph to cover the same area as Spotify's (glyph sizes in dp).
 private val SKIP_OFFSET = 76.dp
-private val OUTER_OFFSET = TIMER_FROM_MIDDLE.dp
+private val OUTER_OFFSET = 144.dp
 
 private val SHUFFLE_ICON = 31.5.dp
 
 // Glyph 23.8 x 22 (Spotify's 21.5 x 23.8).
 private val SKIP_ICON = 44.dp
-
-// The circle is Spotify's; its triangle 15.6 x 19.8 (Spotify's 17.2 x 19.5).
-private val PLAY_SIZE = 64.dp
-private val PLAY_ICON = 34.dp
-private val LOADING_SIZE = 27.dp
 
 /** Whether this was read after a seek to [target]: there, or played on a little from it. */
 private fun PlaybackProgress.isAt(target: Long): Boolean =
