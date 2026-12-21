@@ -60,10 +60,10 @@ class LengthCapTest {
     }
 
     @Test
-    fun `the fade eases from full to silent over its last 10 s`() {
-        assertEquals(1f, fadeVolume(12_000))
+    fun `the fade eases from full to silent over its last 7 s`() {
         assertEquals(1f, fadeVolume(10_000))
-        assertEquals(0.25f, fadeVolume(5_000))
+        assertEquals(1f, fadeVolume(7_000))
+        assertEquals(0.25f, fadeVolume(3_500))
         assertEquals(0f, fadeVolume(0))
         assertEquals(0f, fadeVolume(-50))
     }

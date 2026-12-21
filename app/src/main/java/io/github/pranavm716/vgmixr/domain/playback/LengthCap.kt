@@ -57,7 +57,7 @@ interface LengthCapSetting {
 }
 
 /** How long the fade before a capped track's end, or the sleep timer's, takes. */
-const val FADE_MS = 10_000L
+const val FADE_MS = 7_000L
 
 /**
  * The player's volume with [msLeft] to play: full until the fade, then down to silent. Squared, as
