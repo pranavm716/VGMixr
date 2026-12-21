@@ -8,8 +8,8 @@ import org.junit.Test
 class TimerDragTest {
     private val cap = LengthCap(on = true, seconds = 180)
 
-    /** The cap's 12 steps share 140 dp. */
-    private val step = 140f / 12
+    /** The cap's 8 steps share 140 dp. */
+    private val step = 140f / 8
 
     /** Where a drag up reaches the cap [steps] longer: past the 10 dp that start it. */
     private fun up(steps: Int) = -(10f + steps * step)
@@ -46,8 +46,8 @@ class TimerDragTest {
     }
 
     @Test
-    fun `the cap stays within 1 to 7 minutes`() {
-        assertEquals(TimerCommand.SetCap(420), released(0f, -400f))
+    fun `the cap stays within 1 to 5 minutes`() {
+        assertEquals(TimerCommand.SetCap(300), released(0f, -400f))
         assertEquals(TimerCommand.SetCap(60), released(0f, 400f))
     }
 
@@ -167,10 +167,10 @@ class TimerDragTest {
     @Test
     fun `past a dial's end nothing pulses`() {
         val drag = drag()
-        drag.moveTo(0f, 60f)
-        assertEquals(null, drag.moveTo(0f, 100f))
+        drag.moveTo(0f, 90f)
+        assertEquals(null, drag.moveTo(0f, 120f))
 
-        val longest = TimerDrag(LengthCap(on = true, seconds = 420), sleepRuns = false)
+        val longest = TimerDrag(LengthCap(on = true, seconds = 300), sleepRuns = false)
         assertEquals(null, longest.moveTo(0f, -60f))
         assertEquals(null, longest.release())
     }
@@ -178,12 +178,12 @@ class TimerDragTest {
     @Test
     fun `a tremble halfway between two ticks doesn't flip the value`() {
         val drag = drag()
-        // The middle between 3:30 and 4:00 is at 27.5 dp.
-        drag.moveTo(0f, -27f)
-        assertEquals(null, drag.moveTo(0f, -28f))
+        // The middle between 3:30 and 4:00 is at 36.25 dp.
+        drag.moveTo(0f, -36f)
+        assertEquals(null, drag.moveTo(0f, -37f))
         assertEquals(TimerDial(TimerAxis.CAP, 210), drag.dial)
-        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -29f))
-        assertEquals(null, drag.moveTo(0f, -27f))
+        assertEquals(TimerPulse.TICK, drag.moveTo(0f, -38f))
+        assertEquals(null, drag.moveTo(0f, -36f))
         assertEquals(TimerDial(TimerAxis.CAP, 240), drag.dial)
     }
 
@@ -197,7 +197,7 @@ class TimerDragTest {
         drag.moveTo(3f, 400f)
         assertEquals(4 * step, drag.at, 0.01f)
         drag.moveTo(3f, -400f)
-        assertEquals(-8 * step, drag.at, 0.01f)
+        assertEquals(-4 * step, drag.at, 0.01f)
     }
 
     @Test
@@ -265,7 +265,7 @@ class TimerDragTest {
         val between = capTicks(LengthCap(on = true, seconds = 270))
         assertEquals(DialTick(0f, 24f, TickKind.CURRENT, null), between.single { it.at == 0f })
 
-        val longest = capTicks(LengthCap(on = true, seconds = 420))
+        val longest = capTicks(LengthCap(on = true, seconds = 300))
         assertEquals(140f, longest.first().at, 0.01f)
     }
 

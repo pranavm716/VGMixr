@@ -124,7 +124,7 @@ class TimerButtonTest {
     fun `at its longest the cap's dial fits below the button`() {
         val button = compose.onNodeWithContentDescription("Timer", substring = true)
             .getUnclippedBoundsInRoot()
-        val shortest = capTicks(LengthCap(on = true, seconds = 420)).maxOf { it.at }
+        val shortest = capTicks(LengthCap(on = true, seconds = 300)).maxOf { it.at }
         val bottom = (button.top + button.bottom).value / 2 + shortest
         assertTrue("the dial ends at $bottom of 780 dp", bottom <= 780 - 8)
     }
