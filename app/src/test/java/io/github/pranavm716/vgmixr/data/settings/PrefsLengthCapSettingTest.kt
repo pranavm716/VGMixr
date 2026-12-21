@@ -20,12 +20,12 @@ class PrefsLengthCapSettingTest {
     @Test
     fun `the cap outlives its reader, as across launches, also its length while off`() {
         val setting = PrefsLengthCapSetting(context)
-        setting.set(LengthCap(on = true, seconds = 270))
-        assertEquals(LengthCap(on = true, seconds = 270), setting.cap.value)
-        assertEquals(LengthCap(on = true, seconds = 270), PrefsLengthCapSetting(context).cap.value)
+        setting.set(LengthCap(on = true, seconds = 225))
+        assertEquals(LengthCap(on = true, seconds = 225), setting.cap.value)
+        assertEquals(LengthCap(on = true, seconds = 225), PrefsLengthCapSetting(context).cap.value)
 
-        setting.set(LengthCap(on = false, seconds = 270))
-        assertEquals(LengthCap(on = false, seconds = 270), PrefsLengthCapSetting(context).cap.value)
+        setting.set(LengthCap(on = false, seconds = 225))
+        assertEquals(LengthCap(on = false, seconds = 225), PrefsLengthCapSetting(context).cap.value)
     }
 
     @Test
