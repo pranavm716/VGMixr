@@ -2,7 +2,7 @@ package io.github.pranavm716.vgmixr.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -80,6 +80,7 @@ import kotlin.math.roundToInt
 fun MiniPlayerBar(
     sheet: NowPlayingSheetState,
     onOpenNowPlaying: () -> Unit,
+    onOpenQueue: () -> Unit,
     viewModel: MiniPlayerViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,6 +97,7 @@ fun MiniPlayerBar(
         onNext = viewModel::onNext,
         onPrevious = viewModel::onPrevious,
         onOpen = onOpenNowPlaying,
+        onOpenQueue = onOpenQueue,
         onLift = sheet::dragBy,
         onLiftStopped = sheet::settle,
         modifier = Modifier.onGloballyPositioned { sheet.collapsedBounds = it.boundsInRoot() }
@@ -115,6 +117,7 @@ fun MiniPlayerInSheet(viewModel: MiniPlayerViewModel = hiltViewModel()) {
         onNext = {},
         onPrevious = {},
         onOpen = {},
+        onOpenQueue = {},
         onLift = {},
         onLiftStopped = {},
         interactive = false
@@ -125,7 +128,7 @@ fun MiniPlayerInSheet(viewModel: MiniPlayerViewModel = hiltViewModel()) {
  * Shuttle's mini player: a progress line along the top, the family's tile, the title (scrolling
  * when too long) over the track's game chips, and play/pause, which spins while the track
  * loads. Swipe left for the next track and right for the previous one; swipe up or tap to open now
- * playing.
+ * playing. A long press opens the queue.
  */
 @Composable
 fun MiniPlayer(
@@ -135,6 +138,7 @@ fun MiniPlayer(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onOpen: () -> Unit,
+    onOpenQueue: () -> Unit,
     onLift: (deltaPx: Float) -> Unit,
     onLiftStopped: (velocity: Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -160,13 +164,6 @@ fun MiniPlayer(
             Modifier
                 .fillMaxWidth()
                 .height(TileRowHeight)
-                // No ripple on the body; only play/pause has one.
-                .clickable(
-                    interactionSource = null,
-                    indication = null,
-                    enabled = interactive,
-                    onClick = onOpen
-                )
                 // Up grows the bar into now playing, following the finger.
                 .draggable(
                     state = lift,
@@ -181,6 +178,16 @@ fun MiniPlayer(
                     onDragStopped = { velocity ->
                         swipe.settle(velocity, onPrevious, onNext) { current.track.trackId }
                     }
+                )
+                // Inside the drags, so once a long press fires it takes the rest of the touch and
+                // a finger that then moves can't also lift now playing or change the track.
+                // No ripple on the body; only play/pause has one.
+                .combinedClickable(
+                    interactionSource = null,
+                    indication = null,
+                    enabled = interactive,
+                    onLongClick = onOpenQueue,
+                    onClick = onOpen
                 )
                 .onSizeChanged { swipe.widthPx = it.width.toFloat() },
             verticalAlignment = Alignment.CenterVertically
@@ -338,6 +345,7 @@ private fun MiniPlayerPreview() {
             onNext = {},
             onPrevious = {},
             onOpen = {},
+            onOpenQueue = {},
             onLift = {},
             onLiftStopped = {}
         )
