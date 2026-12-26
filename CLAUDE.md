@@ -12,7 +12,7 @@ Android music player for Pokémon (later other) game soundtracks. Kotlin, Jetpac
 - Work is planned in `docs/roadmap.md`, one step per session. Do only the step you are asked to do.
 
 ## Commands
-- Build: `./gradlew assembleDebug`
+- Build: `./gradlew assembleDebug`. With `-Pvgmixr.side` it installs beside the real app as "VGMixr test" (id suffix `.side`, its own empty data), to try a change without replacing it.
 - Unit tests: `./gradlew testDebugUnitTest` (single: `--tests "*ClassName*"`)
 - Lint/format: `./gradlew lint`, `./gradlew spotlessCheck` / `spotlessApply` (Spotless with ktlint, added in roadmap step 1)
 - Pipeline tests: `cd pipeline && uv run pytest`; lint/format/types: `uv run ruff check .`, `uv run ruff format .`, `uv run mypy .` (the Stop hook and CI run these only if `pipeline/` exists)

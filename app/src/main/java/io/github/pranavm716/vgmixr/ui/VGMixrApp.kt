@@ -146,8 +146,9 @@ fun VGMixrApp(
     onPlayTab: (TopLevelDestination) -> Unit = {},
     miniPlayer: @Composable (
         NowPlayingSheetState,
-        onOpenNowPlaying: () -> Unit
-    ) -> Unit = { _, _ -> },
+        onOpenNowPlaying: () -> Unit,
+        onOpenQueue: () -> Unit
+    ) -> Unit = { _, _, _ -> },
     miniPlayerInSheet: @Composable () -> Unit = {},
     nowPlayingHeader: @Composable (
         onOpenPlayingFrom: (PlayingFromUi) -> Unit
@@ -172,8 +173,6 @@ fun VGMixrApp(
     // change of the flag (a tap, a track, the notification, back) animates the sheet.
     val sheet = remember { NowPlayingSheetState(scope) { nowPlayingOpen.value = it } }
     LaunchedEffect(nowPlayingOpen.value) { sheet.animateTo(nowPlayingOpen.value) }
-    // Restored open after Android killed the app, with no track left to show: close it.
-    LaunchedEffect(nothingLoaded) { if (nothingLoaded) nowPlayingOpen.value = false }
     // A focused field (search) loses focus as soon as now playing starts to open, so the keyboard
     // and the cursor's handle, which draws above every window, don't stay over the sheet.
     val focusManager = LocalFocusManager.current
@@ -182,8 +181,16 @@ fun VGMixrApp(
             .distinctUntilChanged()
             .collect { opening -> if (opening) focusManager.clearFocus() }
     }
-    // The queue opens over now playing and closes with it.
+    // The queue opens over now playing and closes with it, or straight over the tabs from a long
+    // press on the mini player.
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // Restored open after Android killed the app, with no track left to show: close them.
+    LaunchedEffect(nothingLoaded) {
+        if (nothingLoaded) {
+            nowPlayingOpen.value = false
+            queueOpen = false
+        }
+    }
     // "Add to playlist" opens over now playing the same way, for the playing track (null), or over
     // the tabs for a track long-pressed in a family or in search.
     var addToPlaylistOpen by rememberSaveable { mutableStateOf(false) }
@@ -241,7 +248,10 @@ fun VGMixrApp(
             },
             bottomBar = {
                 Column(Modifier.onSizeChanged { bottomBarHeight = it.height }) {
-                    miniPlayer(sheet, openNowPlaying)
+                    miniPlayer(sheet, openNowPlaying) {
+                        focusManager.clearFocus()
+                        queueOpen = true
+                    }
                     VGMixrNavBar(
                         // Slides down out of view as now playing opens.
                         modifier = Modifier

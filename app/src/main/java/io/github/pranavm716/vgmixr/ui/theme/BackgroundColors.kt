@@ -11,17 +11,16 @@ import io.github.pranavm716.vgmixr.R
 import io.github.pranavm716.vgmixr.domain.settings.Background as BackgroundChoice
 
 /**
- * Each background's color. All dark, so light text and the white icons read on them; slate and
- * teal are darker than the icon mockup's, so every accent still stands out (2:1 at least, red on
- * teal the closest).
+ * Each background's color. All dark, so light text and the white icons read on them, and
+ * every accent stands out (2.6:1 at least, red on teal the closest).
  */
 val BackgroundChoice.color: Color
     get() = when (this) {
         BackgroundChoice.BLACK -> Background
-        BackgroundChoice.NAVY -> Color(0xFF1A2440)
-        BackgroundChoice.TEAL -> Color(0xFF0B3836)
-        BackgroundChoice.SLATE -> Color(0xFF262B36)
-        BackgroundChoice.PLUM -> Color(0xFF2B1B3F)
+        BackgroundChoice.NAVY -> Color(0xFF0F1833)
+        BackgroundChoice.TEAL -> Color(0xFF042422)
+        BackgroundChoice.SLATE -> Color(0xFF1A1F2A)
+        BackgroundChoice.PLUM -> Color(0xFF22132F)
     }
 
 /** The background's name, read out for its circle in Settings. */
