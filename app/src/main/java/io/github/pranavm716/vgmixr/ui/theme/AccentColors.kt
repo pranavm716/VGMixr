@@ -6,18 +6,19 @@ import io.github.pranavm716.vgmixr.R
 import io.github.pranavm716.vgmixr.domain.settings.Accent
 
 /**
- * Each accent's color. All are dark enough for the white icons drawn on the accent (at least 2:1
- * against white) and bright enough to stand out on the background.
+ * Each accent's color. Most share one band of brightness: at least 4.3:1 on every background, and
+ * dark enough for the white icons drawn on the accent (3.4:1). Red, the app's own, and hot pink are
+ * darker (2.6:1 and 3.7:1 on teal); gold is kept bright, so white is fainter on it (2.4:1).
  */
 val Accent.color: Color
     get() = when (this) {
         Accent.RED -> DefaultAccent
-        Accent.ORANGE -> Color(0xFFF44336)
-        Accent.GOLD -> Color(0xFFFF9800)
-        Accent.GREEN -> Color(0xFF388E3C)
-        Accent.TEAL -> Color(0xFF00838F)
-        Accent.BLUE -> Color(0xFF1E86E2)
-        Accent.PURPLE -> Color(0xFF7C4DFF)
+        Accent.ORANGE -> Color(0xFFF4511E)
+        Accent.GOLD -> Color(0xFFF08C00)
+        Accent.GREEN -> Color(0xFF2E9E44)
+        Accent.TEAL -> Color(0xFF0097A0)
+        Accent.BLUE -> Color(0xFF1A85FF)
+        Accent.PURPLE -> Color(0xFF9465FF)
         Accent.PINK -> Color(0xFFE91E63)
     }
 
