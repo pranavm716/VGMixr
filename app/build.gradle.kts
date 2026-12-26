@@ -24,6 +24,14 @@ android {
     }
 
     buildTypes {
+        // With -Pvgmixr.side, a debug build installs beside the real app as "VGMixr test", with its
+        // own (empty) data, to try a change without replacing it.
+        if (project.hasProperty("vgmixr.side")) {
+            debug {
+                applicationIdSuffix = ".side"
+                resValue("string", "app_name", "VGMixr test")
+            }
+        }
         release {
             // Sideloaded onto one phone only: the debug key lets release builds install like debug
             // ones (and replace them without losing data).
@@ -43,6 +51,7 @@ android {
     }
     buildFeatures {
         compose = true
+        resValues = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
